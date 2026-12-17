@@ -13,7 +13,10 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",
-    launchOptions: process.env.PW_EXE ? { executablePath: process.env.PW_EXE } : {},
+    launchOptions: {
+      ...(process.env.PW_EXE ? { executablePath: process.env.PW_EXE } : {}),
+      ...(process.env.PW_RESOLVE ? { args: [`--host-resolver-rules=MAP ${process.env.PW_RESOLVE}`] } : {}),
+    },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

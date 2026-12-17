@@ -173,11 +173,14 @@ test("mobile layout has no horizontal overflow on the main screens", async ({ pa
   await page.goto("/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: `${SHOTS}/m1-landing.png` });
-  await page.goto("/login");
-  // Fresh account for the mobile pass, registered through the API from the page context.
-  const email = `e2e-mobile-${Date.now()}@example.com`;
-  await page.request.post("/api/auth/register", { data: { email, password: PASSWORD, displayName: "Mobile King", timezone: "Africa/Lagos" } });
-  await page.goto("/overview");
+  // Fresh account for the mobile pass, registered through the mobile form itself.
+  await page.goto("/register");
+  await page.locator("#reg-name").fill("Mobile King");
+  await page.locator("#reg-email").fill(`e2e-mobile-${Date.now()}@example.com`);
+  await page.locator("#reg-password").fill(PASSWORD);
+  await page.locator("#reg-tz").fill("Africa/Lagos");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL("**/overview");
   await expect(page.getByRole("heading", { name: "Welcome back, Mobile King" })).toBeVisible();
   for (const path of ["/overview", "/quests", "/achievements", "/analytics", "/coach", "/settings", "/research", "/activity", "/attributes"]) {
     await page.goto(path);

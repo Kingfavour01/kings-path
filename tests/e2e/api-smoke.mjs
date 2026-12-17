@@ -1,7 +1,29 @@
 // End-to-end API smoke against a running server: node tests/e2e/api-smoke.mjs [baseUrl]
 // Uses only built-in fetch. Exits non-zero on the first failed check.
+import dns from "node:dns";
+
 const BASE = process.argv[2] || process.env.BASE_URL || "http://localhost:3100";
 let passed = 0;
+
+// Optional DNS override for networks where one anycast IP of the host is unreachable:
+// SMOKE_IP=76.76.21.21 node tests/e2e/api-smoke.mjs https://the-kings-path.vercel.app
+let fetchImpl = (...args) => globalThis.fetch(...args);
+if (process.env.SMOKE_IP) {
+  const host = process.env.SMOKE_HOST || new URL(BASE).hostname;
+  const { Agent, fetch: undiciFetch } = await import("undici");
+  const agent = new Agent({
+    connect: {
+      lookup(hostname, options, cb) {
+        if (hostname === host) {
+          if (options && options.all) return cb(null, [{ address: process.env.SMOKE_IP, family: 4 }]);
+          return cb(null, process.env.SMOKE_IP, 4);
+        }
+        return dns.lookup(hostname, options, cb);
+      },
+    },
+  });
+  fetchImpl = (url, init = {}) => undiciFetch(url, { ...init, dispatcher: agent });
+}
 
 function check(cond, label, extra = "") {
   if (!cond) {
@@ -18,7 +40,7 @@ class Client {
     this.cookie = "";
   }
   async call(method, path, body, headers = {}) {
-    const res = await fetch(BASE + path, {
+    const res = await fetchImpl(BASE + path, {
       method,
       headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(this.cookie ? { cookie: this.cookie } : {}), ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined,
