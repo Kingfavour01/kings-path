@@ -82,11 +82,11 @@ export function CadenceChip({ cadence }: { cadence: string }) {
 
 export function PageHeader({ eyebrow, title, sub, right }: { eyebrow?: string; title: string; sub?: string; right?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
       <div>
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="display text-3xl font-semibold text-ink sm:text-4xl">{title}</h1>
-        {sub && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{sub}</p>}
+        <h1 className="display text-[1.65rem] font-semibold leading-tight text-ink sm:text-4xl">{title}</h1>
+        {sub && <p className="mt-1.5 max-w-2xl text-[0.82rem] leading-relaxed text-muted sm:mt-2 sm:text-sm">{sub}</p>}
       </div>
       {right && <div className="shrink-0">{right}</div>}
     </div>
@@ -102,7 +102,20 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
-export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  sheet = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  /** sheet: docked to the bottom of the screen (mobile "More" menu). */
+  sheet?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const previous = useRef<HTMLElement | null>(null);
 
@@ -121,7 +134,11 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <dialog
       ref={ref}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl border border-line bg-panel text-ink shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      className={
+        sheet
+          ? "sheet-dialog w-full max-w-lg overflow-hidden border border-line bg-panel text-ink shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+          : "m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl border border-line bg-panel text-ink shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      }
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
@@ -131,9 +148,9 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="fade-in max-h-[90vh] overflow-y-auto overscroll-contain p-5">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="display text-2xl text-ink">{title}</h2>
+      <div className={`fade-in max-h-[85vh] overflow-y-auto overscroll-contain ${sheet ? "px-4 pb-5 pt-3" : "p-5"}`}>
+        <div className={`flex items-center justify-between gap-4 ${sheet ? "mb-2 px-1 pt-1" : "mb-4 items-start"}`}>
+          <h2 className={`display text-ink ${sheet ? "text-xl" : "text-2xl"}`}>{title}</h2>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">
             Close
           </button>

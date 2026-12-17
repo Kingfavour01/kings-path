@@ -63,7 +63,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Your rules of engagement" title="Settings" sub="Timezone drives daily and weekly resets, so keep it honest. Sound and motion are yours to tune. Your data can leave with you at any time, and the account can be removed completely." />
+      <PageHeader eyebrow="Your rules of engagement" title="Settings" sub="Timezone drives daily and weekly resets, so keep it honest. Sound and motion are yours to tune; your data can leave with you at any time." />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="panel p-5">
@@ -166,7 +166,7 @@ export default function SettingsPage() {
       </div>
 
       <section className="rounded-2xl border border-danger/35 bg-danger/[0.04] p-5">
-        <p className="eyebrow mb-1 !text-[#f0a09b]">Account deletion</p>
+        <p className="eyebrow mb-1 !text-danger-text">Account deletion</p>
         <h2 className="display text-2xl text-ink">Burn the ledger</h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
           This permanently deletes your login record and every event in your account: profile, quests, ledger entries, activity reviews, research, achievements and Coach history. It cannot be undone. Export first if you want a copy.

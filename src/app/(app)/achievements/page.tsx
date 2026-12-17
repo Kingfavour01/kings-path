@@ -76,7 +76,7 @@ export default function AchievementsPage() {
       <PageHeader
         eyebrow="Marks that were earned"
         title="Achievements"
-        sub={`Seventy-three achievements, unlocked once each from your real records. Hidden ones stay masked until earned. Some grant titles you can wear; up to ${maxPinned === 6 ? "six" : "three"} can be pinned to your showcase on your plan.`}
+        sub={`Unlocked once each from your real records. Hidden ones stay masked until earned. Up to ${maxPinned === 6 ? "six" : "three"} can be pinned to your showcase.`}
         right={
           <div className="panel px-4 py-3 text-center">
             <p className="display text-3xl text-gold">{unlockedCount}<span className="text-lg text-faint"> / {achievements.length}</span></p>
@@ -167,7 +167,7 @@ export default function AchievementsPage() {
                         <span className="sr-only">Pinned</span>
                       </span>
                     )}
-                    {a.unlocked ? <span className="text-xs font-semibold text-[#9ad69d]">Unlocked</span> : <span className="text-xs text-faint">{Math.round(a.progress * 100)}%</span>}
+                    {a.unlocked ? <span className="text-xs font-semibold text-ok-text">Unlocked</span> : <span className="text-xs text-faint">{Math.round(a.progress * 100)}%</span>}
                   </div>
                 </div>
                 <h3 className={`display mt-3 text-xl leading-tight ${a.unlocked ? "text-ink" : "text-muted"}`}>{a.name}</h3>

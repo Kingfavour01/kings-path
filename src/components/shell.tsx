@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { useApp } from "./app-context";
-import { Spinner } from "./ui";
+import { Modal, Spinner } from "./ui";
 
 function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
@@ -20,6 +21,19 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
   );
 }
 
+function LedgerSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 pt-8 sm:px-6 lg:px-10" aria-hidden="true">
+      <div className="skeleton h-8 w-56" />
+      <div className="skeleton h-4 w-72" />
+      <div className="skeleton h-40 w-full" />
+      <div className="skeleton h-24 w-full" />
+      <div className="skeleton h-24 w-full" />
+      <span className="sr-only">Opening your ledger</span>
+    </div>
+  );
+}
+
 const NAV = [
   { href: "/overview", label: "Overview", icon: "M4 13h6V4H4v9Zm10 7h6v-9h-6v9ZM4 20h6v-4H4v4Zm10-11h6V4h-6v5Z" },
   { href: "/attributes", label: "Attributes", icon: "M12 3 4 20h3l5-11 5 11h3L12 3Zm-2.2 12h4.4L12 10.5 9.8 15Z" },
@@ -32,6 +46,10 @@ const NAV = [
   { href: "/settings", label: "Settings", icon: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8.4 4 1.6 1.3-1.6 2.7-2-.7a6.6 6.6 0 0 1-1.6.9l-.4 2.1h-3.2l-.4-2.1a6.6 6.6 0 0 1-1.6-.9l-2 .7-1.6-2.7L5.6 12l-1.6-1.3 1.6-2.7 2 .7c.5-.4 1-.7 1.6-.9l.4-2.1h3.2l.4 2.1c.6.2 1.1.5 1.6.9l2-.7 1.6 2.7L18.4 12Z" },
 ];
 
+// Phone tab bar: the four destinations of the daily loop, plus More for the rest.
+const TABS = [NAV[0], NAV[2], NAV[7]];
+const MORE = [NAV[1], NAV[3], NAV[4], NAV[5], NAV[6], NAV[8]];
+
 function Icon({ d }: { d: string }) {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="shrink-0">
@@ -43,13 +61,10 @@ function Icon({ d }: { d: string }) {
 export function Shell({ children }: { children: React.ReactNode }) {
   const { view, loading, loadError, refresh, logout } = useApp();
   const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Spinner label="Opening your ledger" />
-      </div>
-    );
+    return <LedgerSkeleton />;
   }
 
   if (loadError && !view) {
@@ -66,6 +81,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const name = view.profile.displayName || "King";
   const title = view.profile.equippedTitle;
+  const activeCount = view.quests.filter((q) => q.status === "active").length;
+  const moreActive = MORE.some((n) => pathname === n.href);
 
   return (
     <div className="flex min-h-screen">
@@ -86,8 +103,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Icon d={n.icon} />
                 {n.label}
                 {n.href === "/achievements" && <span className="ml-auto text-xs text-faint">{view.achievements.filter((a) => a.unlocked).length}</span>}
-                {n.href === "/quests" && view.quests.filter((q) => q.status === "active").length > 0 && (
-                  <span className="ml-auto rounded-full bg-ember/20 px-2 py-0.5 text-xs font-semibold text-ember">{view.quests.filter((q) => q.status === "active").length}</span>
+                {n.href === "/quests" && activeCount > 0 && (
+                  <span className="ml-auto rounded-full bg-ember/20 px-2 py-0.5 text-xs font-semibold text-ember">{activeCount}</span>
                 )}
               </Link>
             );
@@ -112,39 +129,80 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="min-w-0 flex-1 lg:pl-64">
-        <header className="sticky top-0 z-20 border-b border-line bg-night/85 backdrop-blur-xl lg:hidden">
-          <div className="flex items-center justify-between px-4 pt-3">
-            <Link href="/overview" className="display text-xl text-ink">
-              The King&apos;s <span className="text-ember">Path</span>
+        <header className="safe-top sticky top-0 z-20 border-b border-line bg-night/85 backdrop-blur-xl lg:hidden">
+          <div className="flex items-center justify-between px-4 pb-1 pt-2">
+            <Link href="/overview" className="flex min-h-[44px] items-center">
+              <span className="display text-xl text-ink">
+                The King&apos;s <span className="text-ember">Path</span>
+              </span>
             </Link>
             <div className="flex items-center gap-2">
               <span className="chip chip-ember">Lv {view.level.level}</span>
               <span className="text-xs text-muted">{view.totalXp.toLocaleString()} XP</span>
             </div>
           </div>
-          <nav className="no-scrollbar mt-2 flex gap-1 overflow-x-auto px-3 pb-2" aria-label="Main mobile">
-            {NAV.map((n) => {
-              const active = pathname === n.href;
-              return (
-                <Link key={n.href} href={n.href} className={`nav-link !py-1.5 !px-3 text-xs ${active ? "nav-link-active" : ""}`} aria-current={active ? "page" : undefined}>
-                  {n.label}
-                </Link>
-              );
-            })}
-          </nav>
         </header>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 focus:outline-none sm:px-6 lg:px-10 lg:py-10">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="page-in main-pad mx-auto w-full max-w-6xl px-4 pt-5 focus:outline-none sm:px-6 lg:px-10 lg:py-10"
+        >
           {children}
         </main>
-        <footer className="border-t border-line px-6 py-5 text-center text-xs text-faint lg:px-10">
+        <footer className="border-t border-line px-6 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] pt-4 text-center text-xs text-faint lg:pb-5 lg:px-10">
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
             <Link href="/privacy" className="hover:text-muted">Privacy</Link>
             <Link href="/terms" className="hover:text-muted">Terms</Link>
             <Link href="/ai-disclosure" className="hover:text-muted">AI disclosure</Link>
             <Link href="/support" className="hover:text-muted">Support</Link>
-            <button type="button" onClick={() => void logout()} className="hover:text-muted lg:hidden">Sign out</button>
           </div>
         </footer>
+
+        <nav className="tabbar lg:hidden" aria-label="Main mobile">
+          {TABS.map((n) => {
+            const active = pathname === n.href;
+            return (
+              <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}>
+                <span className="relative">
+                  <Icon d={n.icon} />
+                  {n.href === "/quests" && activeCount > 0 && (
+                    <span className="absolute -right-2.5 -top-1.5 rounded-full bg-ember px-1.5 text-xs font-bold leading-4 text-night">{activeCount}</span>
+                  )}
+                </span>
+                <span className="max-w-full truncate">{n.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            className={moreActive ? "text-ember" : ""}
+            aria-haspopup="dialog"
+            onClick={() => setMoreOpen(true)}
+          >
+            <Icon d="M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h16v2H4v-2Z" />
+            <span className="max-w-full truncate">More</span>
+          </button>
+        </nav>
+
+        <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More" sheet>
+          <nav className="flex flex-col gap-1 pb-2" aria-label="More screens">
+            {MORE.map((n) => {
+              const active = pathname === n.href;
+              return (
+                <Link key={n.href} href={n.href} className={`nav-link ${active ? "nav-link-active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMoreOpen(false)}>
+                  <Icon d={n.icon} />
+                  {n.label}
+                  {n.href === "/quests" && activeCount > 0 && (
+                    <span className="ml-auto rounded-full bg-ember/20 px-2 py-0.5 text-xs font-semibold text-ember">{activeCount}</span>
+                  )}
+                </Link>
+              );
+            })}
+            <button type="button" onClick={() => void logout()} className="btn btn-danger mt-2 w-full">
+              Sign out
+            </button>
+          </nav>
+        </Modal>
       </div>
     </div>
   );

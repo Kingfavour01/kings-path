@@ -97,7 +97,7 @@ export default function AnalyticsPage() {
             <span className="text-xs text-faint">Last 7 days vs the 7 before</span>
           </div>
           <div className="flex items-center gap-5">
-            <p className={`display text-5xl ${rate >= 0 ? "text-[#9ad69d]" : "text-[#f0a09b]"}`}>{rate > 0 ? "+" : ""}{rate}%</p>
+            <p className={`display text-5xl ${rate >= 0 ? "text-ok-text" : "text-danger-text"}`}>{rate > 0 ? "+" : ""}{rate}%</p>
             <p className="text-sm leading-relaxed text-muted">
               {rate > 0 ? "You are earning faster than the previous week." : rate < 0 ? "You are earning slower than the previous week. That is information, not a verdict." : "Level with the previous week."}
             </p>
@@ -134,7 +134,7 @@ export default function AnalyticsPage() {
                   </span>
                   <span className="text-muted">{a.xp} XP · Lv {a.info.level}</span>
                 </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-[#221c16]">
+                <div className="h-2.5 overflow-hidden rounded-full bg-track">
                   <div className="h-full rounded-full" style={{ width: `${Math.max(a.xp > 0 ? 3 : 0, (a.xp / maxAttr) * 100)}%`, background: ATTR_COLORS[a.key] }} />
                 </div>
               </div>

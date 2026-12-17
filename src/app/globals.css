@@ -13,6 +13,13 @@
   --color-steel: #8b97a3;
   --color-danger: #e0605a;
   --color-ok: #6fbf73;
+  /* Text-safe tints and surface tokens used by screens (replaces inline hex). */
+  --color-ok-text: #9ad69d;
+  --color-danger-text: #f0a09b;
+  --color-danger-bg: #2a1413;
+  --color-track: #221c16;
+  --color-special-god: #f3d27a;
+  --color-kno-text: #c7b2f0;
   --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
@@ -82,7 +89,7 @@ body {
     background: #221d18;
   }
   .btn:active:not(:disabled) {
-    transform: translateY(1px) scale(0.99);
+    transform: translateY(1px) scale(0.98);
   }
   .btn:disabled {
     opacity: 0.45;
@@ -362,4 +369,115 @@ body {
 }
 .no-scrollbar {
   scrollbar-width: none;
+}
+
+@layer components {
+/* Mobile bottom tab bar: fixed to the home-indicator edge, safe-area aware.
+   Desktop keeps the sidebar; the bar itself is hidden on lg screens.
+   These rules live in @layer components so Tailwind's lg:hidden utility wins. */
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid #2b241c;
+  background: rgba(11, 10, 9, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.tabbar a,
+.tabbar button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0.5rem 0.25rem 0.6rem;
+  min-height: 56px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #a79b87;
+  transition: color 0.15s ease, transform 0.1s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tabbar a:active,
+.tabbar button:active {
+  transform: scale(0.94);
+  color: #f4ecdc;
+}
+.tabbar a[aria-current="page"] {
+  color: #f09a4e;
+}
+.tabbar a[aria-current="page"] svg {
+  color: #f09a4e;
+}
+.tabbar svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* The More sheet rows reuse .nav-link; give the sheet a bottom-sheet shape. */
+.sheet-dialog {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 32rem;
+  border-radius: 1.25rem 1.25rem 0 0;
+}
+@supports (height: 100dvh) {
+  .sheet-dialog {
+    margin-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* Sticky header on phones clears the notch in standalone PWA mode. */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Page-level transition: a quiet fade-and-rise so navigation feels like movement,
+   not a flash. Collapses under the motion settings and prefers-reduced-motion. */
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.page-in {
+  animation: pageIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Clear the fixed tab bar (plus home indicator) on phones; desktop has no bar. */
+.main-pad {
+  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .main-pad {
+    padding-bottom: 2.5rem;
+  }
+}
+
+/* Loading skeleton that mirrors the overview's stacked panels. */
+.skeleton {
+  border-radius: 1rem;
+  border: 1px solid #221c16;
+  background: linear-gradient(100deg, #141210 40%, #1b1815 50%, #141210 60%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
 }

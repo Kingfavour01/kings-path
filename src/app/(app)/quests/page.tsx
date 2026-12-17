@@ -132,7 +132,7 @@ export default function QuestsPage() {
       <PageHeader
         eyebrow="Work that is specific enough to verify"
         title="Quests"
-        sub="Accept what is worth doing, complete it honestly, and let the server seal the XP. Daily quests return each local day, weekly quests each local week. The Coach writes or reviews every quest before it reaches your board."
+        sub="Accept what is worth doing, complete it honestly, and the server seals the XP. Daily and weekly quests return on their local schedule, and the Coach reviews every quest."
         right={
           <button type="button" className="btn" onClick={draft} disabled={busy}>
             {pending === "draft" ? "Drafting…" : "Ask Coach to draft quests"}
@@ -147,7 +147,7 @@ export default function QuestsPage() {
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
             {active.map((q) => (
-              <article key={q.id} className={`panel flex flex-col p-5 ${q.specialTier === "god" ? "border-[#f3d27a]/70" : q.specialTier ? "border-gold/50" : ""}`}>
+              <article key={q.id} className={`panel flex flex-col p-5 ${q.specialTier === "god" ? "border-special-god/70" : q.specialTier ? "border-gold/50" : ""}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="mb-1.5 flex flex-wrap items-center gap-1.5">

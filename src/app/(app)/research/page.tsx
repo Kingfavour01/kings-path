@@ -68,7 +68,7 @@ export default function ResearchPage() {
       <PageHeader
         eyebrow="Renewing the mind"
         title="Research"
-        sub="A self-contained investigations module. Ask a real question, log focused sittings (they earn KNO XP, capped daily), keep external references, and conclude when you have an answer. This is your own workspace; it does not connect to or expose any personal Research OS."
+        sub="Ask a real question, log focused sittings that earn capped KNO XP, keep your references, and conclude when you have an answer. This workspace is yours alone."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -148,7 +148,7 @@ export default function ResearchPage() {
                           <li key={s.id} className="panel-quiet px-3 py-2 text-xs">
                             <div className="flex justify-between gap-2">
                               <span className="text-muted">{fmtDate(s.at, profile.timezone, true)}</span>
-                              <span className="shrink-0 font-semibold text-[#c7b2f0]">{s.minutes} min · {s.xpAwarded > 0 ? `+${s.xpAwarded} KNO` : "logged, capped"}</span>
+                              <span className="shrink-0 font-semibold text-kno-text">{s.minutes} min · {s.xpAwarded > 0 ? `+${s.xpAwarded} KNO` : "logged, capped"}</span>
                             </div>
                             {s.notes && <p className="mt-1 leading-relaxed text-muted">{s.notes}</p>}
                           </li>

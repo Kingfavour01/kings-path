@@ -11,7 +11,7 @@ const TIER_STYLES: Record<string, string> = {
   special: "border-ember/50",
   legendary: "border-gold/60",
   mythic: "border-[#a678e8]/60",
-  god: "border-[#f3d27a]",
+  god: "border-special-god",
 };
 
 export default function OverviewPage() {
@@ -133,7 +133,7 @@ export default function OverviewPage() {
                   </button>
                 </div>
               )}
-              {rollQuest && rollQuest.status === "completed" && <p className="mt-3 text-sm text-[#9ad69d]">Omen quest completed today. +{rollQuest.xpAwarded} XP sealed in the ledger.</p>}
+              {rollQuest && rollQuest.status === "completed" && <p className="mt-3 text-sm text-ok-text">Omen quest completed today. +{rollQuest.xpAwarded} XP sealed in the ledger.</p>}
               <p className="mt-4 text-xs text-faint">Next omen unlocks at midnight in {profile.timezone}.</p>
             </>
           )}
@@ -195,7 +195,7 @@ export default function OverviewPage() {
       <section>
         <div className="mb-3 flex items-end justify-between">
           <h2 className="display text-2xl text-ink">On your board</h2>
-          <Link href="/quests" className="text-xs text-ember hover:underline">
+          <Link href="/quests" className="btn btn-ghost btn-sm text-xs text-ember">
             All quests
           </Link>
         </div>

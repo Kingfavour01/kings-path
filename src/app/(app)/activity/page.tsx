@@ -51,7 +51,7 @@ export default function ActivityPage() {
       <PageHeader
         eyebrow="Honest work, checked"
         title="Activity log"
-        sub="You describe what you did; the Coach decides what it is worth. There is no box to type XP. Duplicates are refused, extreme logs are capped, risky or disordered behaviour earns nothing, and rest or setbacks are logged without punishment."
+        sub="You describe what you did; the Coach decides what it is worth. Duplicates are refused, extreme logs are capped, and rest costs nothing."
       />
 
       <div className="grid gap-5 lg:grid-cols-5">

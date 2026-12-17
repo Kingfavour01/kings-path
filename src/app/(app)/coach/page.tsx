@@ -41,7 +41,7 @@ export default function CoachPage() {
       <PageHeader
         eyebrow="Counsel, not flattery"
         title="AI Coach"
-        sub="The Coach answers from your real progression data only: level, attributes, quests, streaks, research and achievements. It never invents progress and never awards XP; only the server ledger does that. Rest and setbacks are never punished here."
+        sub="The Coach answers from your real ledger data and never awards XP itself. Rest and setbacks are never punished here."
       />
 
       <div className="panel flex h-[min(68vh,640px)] flex-col overflow-hidden">

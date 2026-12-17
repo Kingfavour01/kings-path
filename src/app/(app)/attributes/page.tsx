@@ -14,7 +14,7 @@ export default function AttributesPage() {
       <PageHeader
         eyebrow="Five fronts, one man"
         title="Attributes"
-        sub="Every approved quest, activity and research session divides its XP across one or more attributes. The parts always add up to the same award; they never multiply it. Each attribute climbs the same curve as your overall level."
+        sub="Every quest, activity and research session divides its XP across the attributes you trained. The parts always add up to the same award; they never multiply it."
       />
 
       <div className="panel p-5">
@@ -28,7 +28,7 @@ export default function AttributesPage() {
               <span className="w-12 shrink-0 text-xs font-bold" style={{ color: ATTR_COLORS[a.key] }}>
                 {a.key}
               </span>
-              <div className="h-3 flex-1 overflow-hidden rounded-full bg-[#221c16]">
+              <div className="h-3 flex-1 overflow-hidden rounded-full bg-track">
                 <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(a.xp > 0 ? 3 : 0, (a.xp / maxXp) * 100)}%`, background: `linear-gradient(90deg, ${ATTR_COLORS[a.key]}77, ${ATTR_COLORS[a.key]})` }} />
               </div>
               <span className="w-20 shrink-0 text-right text-xs text-muted">

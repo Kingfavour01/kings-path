@@ -193,7 +193,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             key={t.id}
             className={`fade-in rounded-xl border px-4 py-3 text-sm shadow-2xl backdrop-blur ${
               t.tone === "error"
-                ? "border-danger/50 bg-[#2a1413]/95 text-[#f6c1bd]"
+                ? "border-danger/50 bg-danger-bg/95 text-danger-text"
                 : t.tone === "ok"
                   ? "border-ok/40 bg-[#12210f]/95 text-[#c7ecc7]"
                   : t.tone === "warn"

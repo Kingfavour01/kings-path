@@ -62,7 +62,9 @@ test("failed state load shows an error with a working retry instead of an endles
 test("phone touch targets are at least 44px on nav, filters and Coach prompts", async ({ page }) => {
   const account = await freshAccount(page);
   try {
-    const navBoxes = await page.locator("nav[aria-label='Main mobile'] a").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    const navBoxes = await page
+      .locator("nav[aria-label='Main mobile'] a, nav[aria-label='Main mobile'] button")
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
     expect(navBoxes.length).toBeGreaterThan(3);
     for (const h of navBoxes) expect(h).toBeGreaterThanOrEqual(43.5);
 
