@@ -104,7 +104,7 @@ export default function AchievementsPage() {
           </div>
         </div>
         <div className="mt-4">
-          <ProgressBar value={seasonPct} color="#d8b061" />
+          <ProgressBar value={seasonPct} color="var(--color-gold)" />
           <div className="mt-1 flex justify-between text-xs text-faint">
             <span>0</span>
             <span>500 · Spark</span>

@@ -195,9 +195,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               t.tone === "error"
                 ? "border-danger/50 bg-danger-bg/95 text-danger-text"
                 : t.tone === "ok"
-                  ? "border-ok/40 bg-[#12210f]/95 text-[#c7ecc7]"
+                  ? "border-ok/40 bg-ok/10 text-ok-text"
                   : t.tone === "warn"
-                    ? "border-gold/40 bg-[#251d0f]/95 text-[#f0d9a8]"
+                    ? "border-gold/40 bg-gold/10 text-gold"
                     : "border-line bg-panel2/95 text-ink"
             }`}
           >

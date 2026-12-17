@@ -249,3 +249,72 @@ clean; DOM checks at 360px confirm the research grid resolves to 2 columns and t
 chip strip has `flex-wrap` with scrollWidth equal to clientWidth (zero overflow); 390px
 screenshots unchanged and still passing the overflow spec. Live checks after deploy:
 6/6 Playwright with the 76.76.21.21 host override and 70/70 API smoke.
+
+## Third pass: the candlelit counting-house (full art direction)
+
+The King asked for a deeper pass: better colours, less AI-looking, easier menus. The
+first redesign fixed structure; this one fixes the soul of the surface.
+
+### What still read as AI before this pass
+
+- A near-black app lit by two big orange radial glows, gradient-filled cards, a glowing
+  primary button and a pulsing CTA: the generic "dark app with ember glow" template.
+- A single orange used for everything: brand, buttons, XP, eyebrows, badges, focus rings,
+  so nothing had its own meaning.
+- Navigation was a flat list of nine labels with no grouping and no explanation of what
+  lives where.
+
+### The new palette: walnut, parchment, brass, fire
+
+| Token | Value | Role |
+| --- | --- | --- |
+| night | #120e09 | Deep warm walnut, the room's darkness (not pure black) |
+| panel / panel2 | #1c1610 / #241c14 | Flat card surfaces, elevation by tint step, never by gradient |
+| line | #372a1b | Warm hairline rules |
+| ink | #f1e6cf | Parchment text |
+| muted / faint | #b2a184 / #8c7c62 | Secondary and annotation text |
+| brass | #c8a55e (text #e0c58c) | Structure: eyebrows, active nav, primary buttons, rules, focus rings |
+| ember | #d97b32 | Fire only: XP amounts, bars, streaks, the forge |
+| ok / danger | #85ad72 / #d36855 | Sage and brick, harmonised to the warm base |
+
+Rules: flat surfaces with a 1px inset top highlight; hairlines instead of shadows;
+one barely-visible candle vignette from above replaces the two coloured glows; the
+primary button is solid brass with near-black ink (no gradient, no glow); chips became
+small uppercase "stamps" with squared corners; the heatmap ramp is muted brass instead
+of neon orange; every remaining raw hex in screens and charts moved to tokens.
+
+### Navigation: grouped everywhere, same order on every surface
+
+Nine destinations now sit in four fixed groups, identical on desktop sidebar and the
+phone More sheet: **Daily** (Overview, Quests, AI Coach), **Growth** (Attributes,
+Research), **Record** (Activity Log, Achievements, Analytics), **Account** (Settings).
+Every sheet row carries a one-line hint ("Ask, sit, conclude", "Rules, data, deletion"),
+so a new user can predict what a screen does before tapping. The phone tab bar gains a
+brass top-rule on the active tab. Every page header now has a brass eyebrow with a short
+rule and a hairline under the title block, so you always know where you are.
+
+### Bespoke details
+
+Ledger-style rotated-square markers (gold diamonds) on the landing list; a brass top
+edge on the Romans quote card and the More sheet; attribute-coloured spine rules down
+the left of every quest card (amber Confidence, brick Strength, slate Skill, heather
+Knowledge, sage Character); inset "plate" style for data groups and empty states;
+harmonised attribute, omen-tier and chart colours; themeColor matches the walnut base.
+
+### Score after this pass
+
+| Category | Second pass | Third pass |
+| --- | --- | --- |
+| First impression | B+ | A- (own identity, no template glow) |
+| Navigation | B+ | A- (grouped, described, identical everywhere) |
+| Color and contrast | A- | A (tonal system with meaning per hue) |
+| Touch, motion, a11y | A- | A- (unchanged, all pins still pass) |
+
+**Design Score: A.** The gap to a sure A+ is real-device verification (standalone PWA,
+Dynamic Type, keyboard), unchanged from the last pass.
+
+### Verification for this pass
+
+Typecheck clean; 62/62 Vitest; build clean; 6/6 Playwright local; full walkthrough of
+all nine screens at 390px and 360px: overflowX=0 everywhere, zero console errors;
+More sheet, quests, landing and overview re-inspected visually at both widths.

@@ -80,7 +80,7 @@ export default function ActivityPage() {
               </div>
               <div>
                 <label className="label" htmlFor="ac-eff">Effort · {form.effort}/5</label>
-                <input id="ac-eff" type="range" min={1} max={5} step={1} className="mt-3 w-full accent-[#e8873a]" value={form.effort} onChange={(e) => setForm({ ...form, effort: Number(e.target.value) })} />
+                <input id="ac-eff" type="range" min={1} max={5} step={1} className="mt-3 w-full accent-ember" value={form.effort} onChange={(e) => setForm({ ...form, effort: Number(e.target.value) })} />
               </div>
             </div>
             <button type="submit" className="btn btn-primary w-full" disabled={busy}>

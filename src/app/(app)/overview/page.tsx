@@ -10,7 +10,7 @@ const TIER_STYLES: Record<string, string> = {
   none: "border-line",
   special: "border-ember/50",
   legendary: "border-gold/60",
-  mythic: "border-[#a678e8]/60",
+  mythic: "border-kno-text/60",
   god: "border-special-god",
 };
 
@@ -109,7 +109,7 @@ export default function OverviewPage() {
                 <span className="panel-quiet px-2 py-1.5">Mythic · 0.1%</span>
                 <span className="panel-quiet px-2 py-1.5">A Quest From God · 0.01%</span>
               </div>
-              <button type="button" className="btn btn-primary ember-pulse mt-5 w-full" onClick={drawOmen} disabled={busy}>
+              <button type="button" className="btn btn-primary mt-5 w-full" onClick={drawOmen} disabled={busy}>
                 {pending === "omen" ? "Drawing…" : "Draw today's omen"}
               </button>
             </>

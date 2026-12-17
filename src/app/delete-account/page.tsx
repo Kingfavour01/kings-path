@@ -43,7 +43,7 @@ export default function DeleteAccountPage() {
         </div>
       </header>
       <main className="mx-auto max-w-xl px-5 py-10 sm:px-8">
-        <p className="eyebrow mb-1 text-[#f0a09b]">Account deletion</p>
+        <p className="eyebrow mb-1 text-danger-text">Account deletion</p>
         <h1 className="display text-4xl text-ink">Delete your account</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
           This permanently removes your login record and every event stored for your account: profile, quests, XP ledger, activity logs, research, achievements, journal notes and Coach chat. It cannot be undone. Export your data from Settings first if you want a copy.
@@ -51,7 +51,7 @@ export default function DeleteAccountPage() {
 
         {state.done ? (
           <div className="panel mt-6 border-ok/40 p-5">
-            <p className="text-sm text-[#c7ecc7]">{state.message}</p>
+            <p className="text-sm text-ok-text">{state.message}</p>
             <Link href="/" className="btn btn-primary btn-sm mt-4">
               Return to home
             </Link>
@@ -71,7 +71,7 @@ export default function DeleteAccountPage() {
               <input id="pub-confirm" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE" required />
             </div>
             {state.message && !state.done && (
-              <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-[#f0a09b]" role="alert">
+              <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger-text" role="alert">
                 {state.message}
               </p>
             )}

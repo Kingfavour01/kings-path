@@ -4,11 +4,11 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { ATTR_META, type AttributeKey } from "@/lib/types";
 
 export const ATTR_COLORS: Record<AttributeKey, string> = {
-  CONF: "#e8873a",
-  STR: "#e0605a",
-  SKL: "#5aa2e6",
-  KNO: "#a678e8",
-  CHA: "#6fbf73",
+  CONF: "#d9a05b",
+  STR: "#d36855",
+  SKL: "#7d9cc0",
+  KNO: "#ab8fd4",
+  CHA: "#85ad72",
 };
 
 export function AttrChip({ attr, weight }: { attr: AttributeKey; weight?: number }) {
@@ -30,14 +30,14 @@ export function ProgressBar({ value, color }: { value: number; color?: string })
   );
 }
 
-export function Ring({ value, size = 132, stroke = 10, children, color = "#e8873a" }: { value: number; size?: number; stroke?: number; children?: ReactNode; color?: string }) {
+export function Ring({ value, size = 132, stroke = 10, children, color = "#c8a55e" }: { value: number; size?: number; stroke?: number; children?: ReactNode; color?: string }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(1, value));
   return (
     <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#241e17" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#261e15" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -82,20 +82,27 @@ export function CadenceChip({ cadence }: { cadence: string }) {
 
 export function PageHeader({ eyebrow, title, sub, right }: { eyebrow?: string; title: string; sub?: string; right?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-      <div>
-        {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="display text-[1.65rem] font-semibold leading-tight text-ink sm:text-4xl">{title}</h1>
-        {sub && <p className="mt-1.5 max-w-2xl text-[0.82rem] leading-relaxed text-muted sm:mt-2 sm:text-sm">{sub}</p>}
+    <div className="mb-5 border-b border-line pb-4 sm:mb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div>
+          {eyebrow && (
+            <p className="eyebrow mb-1.5 flex items-center gap-2">
+              <span className="inline-block h-px w-6 bg-brass/70" aria-hidden="true" />
+              {eyebrow}
+            </p>
+          )}
+          <h1 className="display text-[1.65rem] font-semibold leading-tight text-ink sm:text-4xl">{title}</h1>
+          {sub && <p className="mt-1.5 max-w-2xl text-[0.82rem] leading-relaxed text-muted sm:mt-2 sm:text-sm">{sub}</p>}
+        </div>
+        {right && <div className="shrink-0">{right}</div>}
       </div>
-      {right && <div className="shrink-0">{right}</div>}
     </div>
   );
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-line bg-black/20 px-5 py-8 text-center">
+    <div className="plate px-5 py-8 text-center">
       <p className="display text-lg text-ink">{title}</p>
       {children && <div className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">{children}</div>}
     </div>
@@ -164,7 +171,7 @@ export function Modal({
 export function Spinner({ label = "Loading" }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-16 text-sm text-muted" role="status">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-ember border-t-transparent" aria-hidden="true" />
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-brass border-t-transparent" aria-hidden="true" />
       {label}
     </div>
   );

@@ -6,7 +6,7 @@ export interface Point {
 }
 
 /** Single-series vertical bar chart. Pure SVG, responsive, accessible table fallback via title. */
-export function BarChart({ data, height = 180, color = "#e8873a", target, unit = "XP", maxLabels = 8 }: { data: Point[]; height?: number; color?: string; target?: number; unit?: string; maxLabels?: number }) {
+export function BarChart({ data, height = 180, color = "#d97b32", target, unit = "XP", maxLabels = 8 }: { data: Point[]; height?: number; color?: string; target?: number; unit?: string; maxLabels?: number }) {
   const max = Math.max(1, ...data.map((d) => d.value), target ?? 0);
   const width = 720;
   const padBottom = 26;
@@ -19,13 +19,13 @@ export function BarChart({ data, height = 180, color = "#e8873a", target, unit =
     <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label={`Bar chart: ${data.map((d) => `${d.label} ${d.value} ${unit}`).join(", ")}`}>
       {target !== undefined && target > 0 && (
         <g>
-          <line x1={0} x2={width} y1={padTop + innerH - (target / max) * innerH} y2={padTop + innerH - (target / max) * innerH} stroke="#d8b061" strokeDasharray="5 5" strokeWidth={1.2} />
-          <text x={width - 4} y={padTop + innerH - (target / max) * innerH - 5} textAnchor="end" fontSize={12} fill="#d8b061">
+          <line x1={0} x2={width} y1={padTop + innerH - (target / max) * innerH} y2={padTop + innerH - (target / max) * innerH} stroke="var(--color-gold)" strokeDasharray="5 5" strokeWidth={1.2} />
+          <text x={width - 4} y={padTop + innerH - (target / max) * innerH - 5} textAnchor="end" fontSize={12} fill="var(--color-gold)">
             target {target}
           </text>
         </g>
       )}
-      <line x1={0} x2={width} y1={padTop + innerH} y2={padTop + innerH} stroke="#2b241c" strokeWidth={1} />
+      <line x1={0} x2={width} y1={padTop + innerH} y2={padTop + innerH} stroke="var(--color-line)" strokeWidth={1} />
       {data.map((d, i) => {
         const h = (d.value / max) * innerH;
         const x = i * slot + (slot - barW) / 2;
@@ -35,7 +35,7 @@ export function BarChart({ data, height = 180, color = "#e8873a", target, unit =
             <title>{`${d.label}: ${d.value} ${unit}`}</title>
             <rect x={x} y={y} width={barW} height={Math.max(d.value > 0 ? 2 : 0, h)} rx={Math.min(4, barW / 2)} fill={color} opacity={d.value > 0 ? 0.92 : 0} />
             {i % step === 0 && (
-              <text x={i * slot + slot / 2} y={height - 8} textAnchor="middle" fontSize={12} fill="#a79b87">
+              <text x={i * slot + slot / 2} y={height - 8} textAnchor="middle" fontSize={12} fill="var(--color-muted)">
                 {d.label}
               </text>
             )}
@@ -47,7 +47,7 @@ export function BarChart({ data, height = 180, color = "#e8873a", target, unit =
 }
 
 /** Single-series cumulative line chart with soft area fill. */
-export function LineChart({ data, height = 180, color = "#d8b061", unit = "XP" }: { data: Point[]; height?: number; color?: string; unit?: string }) {
+export function LineChart({ data, height = 180, color = "var(--color-gold)", unit = "XP" }: { data: Point[]; height?: number; color?: string; unit?: string }) {
   const width = 720;
   const padL = 44;
   const padR = 10;
@@ -67,8 +67,8 @@ export function LineChart({ data, height = 180, color = "#d8b061", unit = "XP" }
         const y = padT + innerH - t * innerH;
         return (
           <g key={t}>
-            <line x1={padL} x2={width - padR} y1={y} y2={y} stroke="#2b241c" strokeWidth={1} />
-            <text x={padL - 6} y={y + 4} textAnchor="end" fontSize={12} fill="#938771">
+            <line x1={padL} x2={width - padR} y1={y} y2={y} stroke="var(--color-line)" strokeWidth={1} />
+            <text x={padL - 6} y={y + 4} textAnchor="end" fontSize={12} fill="var(--color-faint)">
               {Math.round(max * t)}
             </text>
           </g>
@@ -79,10 +79,10 @@ export function LineChart({ data, height = 180, color = "#d8b061", unit = "XP" }
       {pts.length > 0 && <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={4} fill={color} />}
       {data.length > 0 && (
         <>
-          <text x={padL} y={height - 8} fontSize={12} fill="#a79b87">
+          <text x={padL} y={height - 8} fontSize={12} fill="var(--color-muted)">
             {data[0].label}
           </text>
-          <text x={width - padR} y={height - 8} textAnchor="end" fontSize={12} fill="#a79b87">
+          <text x={width - padR} y={height - 8} textAnchor="end" fontSize={12} fill="var(--color-muted)">
             {data[data.length - 1].label}
           </text>
         </>
@@ -102,7 +102,7 @@ export function Heatmap({ data, timezone }: { data: { date: string; xp: number }
     if (r < 0.75) return 3;
     return 4;
   };
-  const colors = ["#1c1813", "#3a2617", "#7a421c", "#c26a28", "#f3a557"];
+  const colors = ["#241c12", "#3d2c17", "#6f4a1f", "#a5712d", "#d9a456"];
   // Group the trailing 84 days into columns by Monday-start week using the date string (already local dates).
   const cells: { date: string; xp: number; col: number; row: number }[] = [];
   if (data.length > 0) {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useApp } from "@/components/app-context";
-import { AttrChip, CadenceChip, Empty, Modal, PageHeader, VerdictChip, timeLeft } from "@/components/ui";
+import { ATTR_COLORS, AttrChip, CadenceChip, Empty, Modal, PageHeader, VerdictChip, timeLeft } from "@/components/ui";
 import { ATTRIBUTES, ATTR_META, type AttributeKey, type Cadence, type Difficulty } from "@/lib/types";
 import type { QuestView } from "@/lib/view";
 
@@ -147,7 +147,7 @@ export default function QuestsPage() {
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
             {active.map((q) => (
-              <article key={q.id} className={`panel flex flex-col p-5 ${q.specialTier === "god" ? "border-special-god/70" : q.specialTier ? "border-gold/50" : ""}`}>
+              <article key={q.id} className={`panel flex flex-col p-5 ${q.specialTier === "god" ? "border-special-god/70" : q.specialTier ? "border-gold/50" : ""}`} style={q.attributes[0] ? { borderLeft: `3px solid ${ATTR_COLORS[q.attributes[0].key]}` } : undefined}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="mb-1.5 flex flex-wrap items-center gap-1.5">

@@ -106,7 +106,7 @@ export default function AnalyticsPage() {
             <h3 className="text-sm font-semibold text-ink">XP per month</h3>
             <span className="text-xs text-faint">Last 6 months</span>
           </div>
-          <BarChart data={analytics.months.map((m) => ({ label: m.month, value: m.xp }))} color="#d8b061" height={140} maxLabels={6} />
+          <BarChart data={analytics.months.map((m) => ({ label: m.month, value: m.xp }))} color="var(--color-gold)" height={140} maxLabels={6} />
         </section>
       </div>
 
@@ -144,7 +144,7 @@ export default function AnalyticsPage() {
             <h3 className="text-sm font-semibold text-ink">XP per week</h3>
             <span className="text-xs text-faint">Last 8 weeks</span>
           </div>
-          <BarChart data={analytics.weeks.map((w) => ({ label: w.weekKey.slice(5), value: w.xp }))} target={today.weekTarget} height={130} color="#8b97a3" maxLabels={5} />
+          <BarChart data={analytics.weeks.map((w) => ({ label: w.weekKey.slice(5), value: w.xp }))} target={today.weekTarget} height={130} color="var(--color-steel)" maxLabels={5} />
         </section>
       </div>
     </div>
