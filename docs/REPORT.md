@@ -6,15 +6,15 @@ Prepared by MARK for the King. This is the single consolidated report the build 
 
 https://the-kings-path.vercel.app
 
-Live and verified with a fresh account: health reports the production store and 63/63 HTTP checks plus 2/2 browser journeys passed against this URL.
+Live and verified with fresh accounts: health reports the production Blob store, and 70/70 HTTP checks plus 2/2 browser journeys passed against this URL on the hardened deployment (`355b027`).
 
 ## 2. Repository and deployment identifiers
 
 - GitHub repository: https://github.com/Kingfavour01/kings-path (branch `main`).
-- Base commit tested live: `cd4360b32f3cff15138a309d087aa18941d7a20c`; follow-up commit `dcd2767` (docs and prepared migration).
+- Base commit tested live: `cd4360b32f3cff15138a309d087aa18941d7a20c`; follow-up docs commit `dcd2767`; hardening commit `355b027b9783049d13049a6a3f2875afcf66be3a`.
 - Vercel project: `the-kings-path` (`prj_hDVR5OKCEiFPXWHyA9rVYehOqMk0`).
-- Production deployment that passed the live smoke and browser tests: `dpl_FvVYjXiKumwLLLSkDieqbCea2cKp` at commit `dcd2767`, READY, aliased to `the-kings-path.vercel.app`.
-- First deployment `dpl_EXFSw9TJwkuT7NRM2bNca2LKaUUm` was replaced because it started before the Blob store token was attached and reported store `file`.
+- Production deployment currently serving `the-kings-path.vercel.app`: `dpl_HSn16XKHxvgBtShpYG9tUTUNSaqU` at commit `355b027`, READY.
+- Earlier deployments: `dpl_FvVYjXiKumwLLLSkDieqbCea2cKp` at `dcd2767`; first deployment `dpl_EXFSw9TJwkuT7NRM2bNca2LKaUUm` was replaced because it started before the Blob store token was attached and reported store `file`.
 - Storage: private Vercel Blob store `kings-path-events` (`store_pXnV6piFV1OI5G4A`, iad1).
 
 ## 3. What was built, section by section
@@ -23,7 +23,7 @@ Live and verified with a fresh account: health reports the production store and 
 - **Attributes:** CONF, STR, SKL, KNO and CHA with level rings, XP progress, virtue names, comparison bars and a plain note on how divisions work.
 - **Quests:** active board across special, daily, weekly, long-term and challenge cadences; suggestions from starters, Coach drafts and user proposals with accept, edit and dismiss; proposal form with Coach verdict card; proposal history; expired list and recent completions.
 - **Research:** self-contained investigations with questions, sittings that award KNO XP (up to 60 per sitting, 120 per local day), one-time +25 conclusion bonus, external reference links (http/https only, up to 20), no access to or duplication of the owner's personal Research OS.
-- **Achievements:** 73 achievements across six rarities and ten categories, 7 hidden and masked until earned, chains, 19 equippable titles, up to 6 pinned on the showcase, journal notes per achievement, Season of the Forge seasonal progress.
+- **Achievements:** 73 achievements across six rarities and ten categories, 7 hidden and masked until earned, chains, 19 equippable titles, up to 3 pinned on the showcase on the free plan (6 on Pro when paid plans are enabled), journal notes per achievement, Season of the Forge seasonal progress.
 - **Activity Log:** one honest description plus category, minutes and effort. The Coach returns approved, adjusted, rejected or needs-detail with a note and an XP split. No input for XP exists.
 - **Analytics:** XP per day (30 days), cumulative XP line, XP per month (6 months), XP per week (8 weeks) against the weekly target, progression rate, 12-week consistency heatmap, attribute comparison, weekly target and streak stats, table fallback for daily bars.
 - **AI Coach:** chat transcript with quick prompts. Deterministic rules by default; OpenAI, Anthropic or Gemini adapters activate only when a key is set. Uses only the signed-in user's snapshot and never writes XP.
@@ -35,7 +35,7 @@ Live and verified with a fresh account: health reports the production store and 
 
 - Hosting: Vercel, Next.js 16.5.3, React 19.3.1, TypeScript 5.9, Tailwind CSS 4.
 - Storage: private Vercel Blob store; one immutable private JSON blob per event plus hashed auth records.
-- Auth: own implementation, scrypt password hashing and HMAC-signed HttpOnly session cookie (30 days).
+- Auth: own implementation, async scrypt password hashing at N=2^17 (existing hashes at the old cost still verify), account-existence check on every authenticated request, and HMAC-signed HttpOnly session cookie (30 days).
 - Coach: deterministic rules in production; provider adapters compiled but inactive (no key configured).
 - Paid plans: entitlement structure present; switched off. No Stripe call is made.
 - Database: Supabase not connected. Prepared but unapplied Postgres + RLS migration lives at `supabase/migrations/20261217000000_init.sql`.
@@ -58,12 +58,12 @@ No secret values are recorded here or in the repository.
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` | Pass, zero errors. |
-| `npm test` | Pass, 43/43 Vitest tests in 2 files. |
+| `npm test` | Pass, 52/52 Vitest tests in 2 files. |
 | `npm run build` | Pass, production build with all routes generated. |
-| `node tests/e2e/api-smoke.mjs http://localhost:3100` | Pass, 63/63 HTTP checks on local production build with file store. |
-| `npx playwright test` (local) | Pass, 2/2 journeys (full desktop flow, 390px mobile overflow on all nine screens). |
-| `node tests/e2e/api-smoke.mjs https://the-kings-path.vercel.app` | Pass, 63/63 against live Vercel + private Blob store, fresh accounts, accounts deleted at the end. |
-| `npx playwright test` (live URL) | Pass, 2/2 browser journeys against the live site. |
+| `node tests/e2e/api-smoke.mjs http://localhost:3100` | Pass, 70/70 HTTP checks on local production build with file store, including a concurrent complete race, timezone cooldown and stale-cookie rejection. |
+| `npx playwright test` (local) | Pass, 4/4 browser tests: full desktop flow with modal Escape and focus restore, 390px mobile overflow on all nine screens, failed-load retry screen, and 44px touch targets. |
+| `node tests/e2e/api-smoke.mjs https://the-kings-path.vercel.app` | Pass, 70/70 against live Vercel + private Blob store, fresh accounts, race and stale-cookie checks included, accounts deleted at the end. |
+| `npx playwright test` (live URL) | Pass, 2/2 browser journeys against the live site on commit `355b027`. |
 
 Note on the live runs: the build machine's network could not reach the anycast IP `216.198.79.131` that local DNS returned for the alias. Another Vercel anycast IP (`76.76.21.21`) serves the same hostname and certificate, so the smoke script accepted `SMOKE_IP=76.76.21.21` and Playwright used a Chromium host-resolver rule. The app itself was not modified for this; the alias answers normally from the public internet edge and from other Vercel IPs. Two browser-test accounts remain in the live store as harmless test records.
 
@@ -128,3 +128,16 @@ Nothing in that list blocks using the live app today.
 ## 10. How to run, deploy, back up and restore
 
 See `README.md` for local setup, environment variables and architecture, and `docs/RUNBOOK.md` for deployment, backup, restore, secret rotation and the future Supabase move.
+
+## 11. Hardening pass after Finn's review (commit `355b027`)
+
+- **Write races:** every action now runs under a per-user in-process queue plus an atomic store lock (Blob create-only lock with TTL, file lock for local). Fold guards ignore duplicate rewards, so concurrent completes or omen rolls pay once. Proven by unit tests and the live concurrent-complete HTTP check.
+- **Timezone hopping:** timezone changes are limited to once every 7 days, and accepted quests keep the timezone active at acceptance for their reset window. A second immediate change returns 429 with `TIMEZONE_COOLDOWN`.
+- **Supabase migration:** browser roles have only SELECT policies and every INSERT/UPDATE/DELETE grant on gameplay tables is revoked. Service-role account-deletion cascades can remove ledger rows, while the append-only trigger still blocks updates.
+- **Failed load screen:** `/api/state` failures now show an error panel with a working Try again button instead of an endless "Opening your ledger" spinner. Covered by a Playwright test.
+- **Payload cap:** the state view returns at most 100 ledger entries, 200 activities, 200 sessions, 100 Coach messages and 50 proposals; full history remains in the JSON export.
+- **Accessibility:** `--color-faint` is now `#938771`, modal is a native `<dialog>` with Escape, focus trap and focus restore, touch targets are at least 44px on coarse pointers, inputs are 16px on phones, and journal keys are stable.
+- **Sessions:** `requireUser` re-checks the account record, so a token from a deleted account is rejected immediately, including `/api/auth/me`.
+- **Coach rules on edit:** editing a suggestion re-runs the daily-session, duration and legendary-detail adjustment rules.
+- **Other fixes:** async scrypt at N=2^17 with legacy hash support, plan limits enforced for active quests, pinned achievements and daily drafts, expired recurring starter quests renew next period, duplicate-activity checks use capped minutes, fractional effort is rejected, omen achievement copy matches its metrics, past weeks keep the weekly target active at the time, 404 and error pages exist, login/register/delete-account have metadata, registration no longer reveals whether an email exists, and the app sends a Content-Security-Policy header.
+- **Still open and non-blocking:** login and registration rate limits remain in memory per warm instance (authenticated limits read the user's records and hold across instances), there is no password reset or email verification, and Supabase, Stripe, Sentry and an AI key are still not connected.
