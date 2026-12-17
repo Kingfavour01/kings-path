@@ -11,11 +11,13 @@
 
 | Command | What it proves |
 | --- | --- |
-| `npm test` | 43 Vitest tests: level curve, XP framework, splits, omen probabilities, timezone rollovers, registration, starter quests, daily/weekly locks, idempotency, user isolation, append-only reversals, activity review (approve, adjust, duplicate, care rejection, rest), proposals, drafts, research caps and bonus, achievements, journal, titles, hidden masking, deterministic Coach, settings, export, account deletion. |
+| `npm test` | 62 Vitest tests: level curve, XP framework, splits, omen probabilities, timezone rollovers, registration, starter quests, daily/weekly locks, idempotency, user isolation, append-only reversals, activity review (approve, adjust, duplicate, care rejection, rest), proposals, drafts, research caps and bonus, achievements, journal, titles, hidden masking, deterministic Coach, settings, export, account deletion, token-owned lease release and renewal, single-event proposal and draft actions, legacy hash upgrade and CSP contents. |
 | `npm run typecheck` | Strict TypeScript across app and tests. |
 | `npm run build` | Production Next.js build. |
-| `node tests/e2e/api-smoke.mjs <url>` | 63 HTTP checks against a running server (local or live): auth, every action, isolation across two accounts, export, deletion. |
-| `BASE_URL=<url> npx playwright test` | Browser journey on desktop plus a 390px mobile overflow pass over every screen. Set `PW_EXE` to use an installed Chrome/Chromium; `SHOT_DIR` saves screenshots. |
+| `node tests/e2e/api-smoke.mjs <url>` | 70 HTTP checks against a running server (local or live): auth, every action, isolation across two accounts, export, deletion, concurrent-complete race, timezone cooldown, stale-cookie rejection. |
+| `BASE_URL=<url> npx playwright test` | 6 browser checks: the desktop journey, the 390px mobile overflow pass, failed-load retry, 44px touch targets, and the nonce CSP, skip link, number-field, heatmap and phone polish checks. Set `PW_EXE` to use an installed Chrome/Chromium; `PW_RESOLVE` to pin a host IP; `SHOT_DIR` saves screenshots. |
+
+Note on live browser runs: registration is rate limited to 10 attempts per 10 minutes per IP, so run the full browser suite before the API smoke script or wait for the window to reset.
 
 ## Deploy to Vercel
 

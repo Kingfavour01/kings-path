@@ -1,35 +1,44 @@
-import { test, expect, type APIRequestContext, type BrowserContext } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 const PASSWORD = "Pathw0rd!";
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-async function freshAccount(request: APIRequestContext, context: BrowserContext, baseURL: string | undefined) {
+/**
+ * Registers through the real UI in the browser so the test uses the same DNS and
+ * network path as the app itself. (Playwright's APIRequestContext ignores the
+ * browser's host-resolver override, which breaks live runs from networks that
+ * cannot reach the default alias IP.) Cleanup deletes the account from inside
+ * the page so the session cookie is sent automatically.
+ */
+async function freshAccount(page: Page) {
   const email = `hardening-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
-  const forwardedFor = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}`;
-  const base = baseURL ?? "http://localhost:3100";
-  const res = await request.post(`${base}/api/auth/register`, {
-    headers: { "x-forwarded-for": forwardedFor },
-    data: { email, password: PASSWORD, displayName: "Hardening King", timezone: "Africa/Lagos" },
-  });
-  expect(res.ok()).toBe(true);
-  const header = res.headers()["set-cookie"] ?? "";
-  const token = /kp_session=([^;]+)/.exec(header)?.[1];
-  expect(token).toBeTruthy();
-  await context.addCookies([{ name: "kp_session", value: token as string, url: baseURL ?? "http://localhost:3100" }]);
+  await page.goto("/register");
+  await page.locator("#reg-name").fill("Hardening King");
+  await page.locator("#reg-email").fill(email);
+  await page.locator("#reg-password").fill(PASSWORD);
+  await page.locator("#reg-tz").fill("Africa/Lagos");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL("**/overview");
+  await expect(page.getByRole("heading", { name: "Welcome back, Hardening King" })).toBeVisible();
   return {
     email,
-    token: token as string,
     cleanup: async () => {
-      await request.post(`${baseURL ?? "http://localhost:3100"}/api/account/delete`, {
-        headers: { cookie: `kp_session=${token}` },
-        data: { email, password: PASSWORD, confirm: "DELETE" },
-      });
+      await page.evaluate(
+        async ({ email, password }) => {
+          await fetch("/api/account/delete", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ email, password, confirm: "DELETE" }),
+          }).catch(() => undefined);
+        },
+        { email, password: PASSWORD },
+      );
     },
   };
 }
 
-test("failed state load shows an error with a working retry instead of an endless spinner", async ({ page, context, request, baseURL }) => {
-  const account = await freshAccount(request, context, baseURL);
+test("failed state load shows an error with a working retry instead of an endless spinner", async ({ page }) => {
+  const account = await freshAccount(page);
   try {
     let failedOnce = false;
     await page.route("**/api/state", async (route) => {
@@ -50,11 +59,9 @@ test("failed state load shows an error with a working retry instead of an endles
   }
 });
 
-test("phone touch targets are at least 44px on nav, filters and Coach prompts", async ({ page, context, request, baseURL }) => {
-  const account = await freshAccount(request, context, baseURL);
+test("phone touch targets are at least 44px on nav, filters and Coach prompts", async ({ page }) => {
+  const account = await freshAccount(page);
   try {
-    await page.goto("/overview");
-    await expect(page.getByRole("heading", { name: "Welcome back, Hardening King" })).toBeVisible();
     const navBoxes = await page.locator("nav[aria-label='Main mobile'] a").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
     expect(navBoxes.length).toBeGreaterThan(3);
     for (const h of navBoxes) expect(h).toBeGreaterThanOrEqual(43.5);

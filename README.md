@@ -15,11 +15,11 @@ npm run dev                  # http://localhost:3000, JSON file store under .dat
 Tests:
 
 ```bash
-npm test                 # 43 Vitest unit + integration tests
+npm test                 # 62 Vitest unit + integration tests
 npm run typecheck        # tsc --noEmit
 npm run build            # production build
-node tests/e2e/api-smoke.mjs http://localhost:3000   # 63 HTTP checks against a running server
-npx playwright test      # 2 browser journeys (needs a running server; BASE_URL=...)
+node tests/e2e/api-smoke.mjs http://localhost:3000   # 70 HTTP checks against a running server
+npx playwright test      # 6 browser checks (needs a running server; BASE_URL=...)
 ```
 
 Playwright uses its bundled Chromium. Set `PW_EXE=/path/to/chrome` to point it at an installed browser.
