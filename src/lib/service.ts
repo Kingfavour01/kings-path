@@ -54,9 +54,9 @@ export async function registerUser(input: RegistrationInput, store: DataStore = 
   const timezone = String(input?.timezone ?? "UTC");
   if (!isValidTimezone(timezone)) throw new DomainError("INVALID_TIMEZONE", "Timezone is not recognised.");
 
-  const { hash, salt } = hashPassword(input.password);
+  const { hash, salt, params } = await hashPassword(input.password);
   const userId = `u-${randomUUID()}`;
-  const auth: AuthUser = { userId, email, passwordHash: hash, salt, createdAt: now.toISOString() };
+  const auth: AuthUser = { userId, email, passwordHash: hash, salt, passwordParams: params, createdAt: now.toISOString() };
   const created = await store.createAuth(auth);
   if (!created) throw new DomainError("EMAIL_TAKEN", "An account with that email already exists. Sign in instead.", 409);
   const actionId = newActionId();
@@ -99,10 +99,10 @@ export async function authenticate(emailRaw: string, password: string, store: Da
   const auth = await store.getAuthByEmail(email);
   if (!auth) {
     // Equalise work a little for unknown emails.
-    hashPassword(String(password));
+    await hashPassword(String(password));
     return null;
   }
-  if (!verifyPassword(password, auth.salt, auth.passwordHash)) return null;
+  if (!(await verifyPassword(password, auth.salt, auth.passwordHash, auth.passwordParams))) return null;
   return { userId: auth.userId, token: createSessionToken(auth.userId) };
 }
 
@@ -117,6 +117,57 @@ export interface ActionOutcome {
   replayed: boolean;
 }
 
+const LOCK_TTL_MS = 20_000;
+const LOCK_WAIT_MS = 8_000;
+const localQueues = new Map<string, Promise<void>>();
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function acquireStoreLock(store: DataStore, userId: string): Promise<string> {
+  const token = randomUUID();
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (let attempt = 0; ; attempt++) {
+    if (await store.acquireLock(userId, token, LOCK_TTL_MS)) return token;
+    if (Date.now() >= deadline) {
+      throw new DomainError("BUSY", "Another change is still being saved. Please wait a moment and try again.", 409);
+    }
+    await sleep(Math.min(400, 60 + attempt * 40 + Math.floor(Math.random() * 60)));
+  }
+}
+
+/**
+ * Serialises every write for one user inside this process and, across serverless
+ * instances, through a short-lived atomic lock in the shared store.
+ */
+async function withUserLock<T>(store: DataStore, userId: string, fn: () => Promise<T>): Promise<T> {
+  const key = `${store.kind}:${userId}`;
+  const prev = localQueues.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => gate);
+  localQueues.set(key, chained);
+  await prev.catch(() => undefined);
+  try {
+    const token = await acquireStoreLock(store, userId);
+    try {
+      return await fn();
+    } finally {
+      try {
+        await store.releaseLock(userId, token);
+      } catch {
+        // The lock lease expires on its own if release fails.
+      }
+    }
+  } finally {
+    release();
+    if (localQueues.get(key) === chained) localQueues.delete(key);
+  }
+}
+
 export async function runAction(
   userId: string,
   actionIdRaw: string | undefined,
@@ -125,17 +176,19 @@ export async function runAction(
   now: Date = new Date(),
 ): Promise<ActionOutcome> {
   const actionId = actionIdRaw && /^[A-Za-z0-9_.:-]{8,120}$/.test(actionIdRaw) ? actionIdRaw : newActionId();
-  const { state, events } = await loadGame(userId, store, now);
-  const prior = state.actions[actionId];
-  if (prior) return { state, result: prior.result, replayed: true };
-  const output = await fn(state, actionId, now);
-  if (output.events.length === 0) {
-    return { state, result: output.result, replayed: false };
-  }
-  const toStore: StoredEvent[] = output.events.map((e) => ({ ...(e as DomainEvent), userId } as StoredEvent));
-  await store.appendEvents(userId, toStore);
-  const fresh = await loadGame(userId, store, now);
-  return { state: fresh.state, result: output.result, replayed: false };
+  return withUserLock(store, userId, async () => {
+    const { state } = await loadGame(userId, store, now);
+    const prior = state.actions[actionId];
+    if (prior) return { state, result: prior.result, replayed: true };
+    const output = await fn(state, actionId, now);
+    if (output.events.length === 0) {
+      return { state, result: output.result, replayed: false };
+    }
+    const toStore: StoredEvent[] = output.events.map((e) => ({ ...(e as DomainEvent), userId } as StoredEvent));
+    await store.appendEvents(userId, toStore);
+    const fresh = await loadGame(userId, store, now);
+    return { state: fresh.state, result: output.result, replayed: false };
+  });
 }
 
 export async function getView(userId: string, store: DataStore = getStore(), now: Date = new Date()): Promise<StateView> {
@@ -160,9 +213,11 @@ export async function exportUser(userId: string, store: DataStore = getStore(), 
 }
 
 export async function deleteAccountWithEmail(userId: string, email: string, password: string, store: DataStore = getStore()): Promise<void> {
-  const auth = await store.getAuthByEmail(email);
-  if (!auth || auth.userId !== userId) throw new DomainError("NOT_FOUND", "Account not found.", 404);
-  if (!verifyPassword(password, auth.salt, auth.passwordHash)) throw new DomainError("BAD_PASSWORD", "Password is incorrect.", 401);
-  await store.deleteUserData(userId);
-  await store.deleteAuth(email);
+  return withUserLock(store, userId, async () => {
+    const auth = await store.getAuthByEmail(email);
+    if (!auth || auth.userId !== userId) throw new DomainError("NOT_FOUND", "Account not found.", 404);
+    if (!(await verifyPassword(password, auth.salt, auth.passwordHash, auth.passwordParams))) throw new DomainError("BAD_PASSWORD", "Password is incorrect.", 401);
+    await store.deleteUserData(userId);
+    await store.deleteAuth(email);
+  });
 }

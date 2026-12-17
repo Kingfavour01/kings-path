@@ -1,3 +1,4 @@
+import type { ScryptParams } from "./auth";
 import type { StoredEvent } from "./types";
 
 export interface AuthUser {
@@ -5,6 +6,7 @@ export interface AuthUser {
   email: string;
   passwordHash: string;
   salt: string;
+  passwordParams?: ScryptParams;
   createdAt: string;
 }
 
@@ -14,8 +16,13 @@ export interface DataStore {
   appendEvents(userId: string, events: StoredEvent[]): Promise<void>;
   deleteUserData(userId: string): Promise<void>;
   getAuthByEmail(email: string): Promise<AuthUser | null>;
+  getAuthByUserId(userId: string): Promise<AuthUser | null>;
   createAuth(user: AuthUser): Promise<boolean>;
   deleteAuth(email: string): Promise<void>;
+  /** Atomically claims a short-lived per-user action lock. Returns false when another worker holds it. */
+  acquireLock(userId: string, token: string, ttlMs: number): Promise<boolean>;
+  /** Releases the lock only if the caller still owns it. */
+  releaseLock(userId: string, token: string): Promise<void>;
 }
 
 /** In-memory store for unit tests and local experiments. */
@@ -23,6 +30,7 @@ export class MemoryStore implements DataStore {
   readonly kind = "memory";
   private events = new Map<string, StoredEvent[]>();
   private auth = new Map<string, AuthUser>();
+  private locks = new Map<string, string>();
 
   async listEvents(userId: string): Promise<StoredEvent[]> {
     return [...(this.events.get(userId) ?? [])];
@@ -38,6 +46,10 @@ export class MemoryStore implements DataStore {
   async getAuthByEmail(email: string): Promise<AuthUser | null> {
     return this.auth.get(email.toLowerCase()) ?? null;
   }
+  async getAuthByUserId(userId: string): Promise<AuthUser | null> {
+    for (const a of this.auth.values()) if (a.userId === userId) return a;
+    return null;
+  }
   async createAuth(user: AuthUser): Promise<boolean> {
     const key = user.email.toLowerCase();
     if (this.auth.has(key)) return false;
@@ -46,5 +58,13 @@ export class MemoryStore implements DataStore {
   }
   async deleteAuth(email: string): Promise<void> {
     this.auth.delete(email.toLowerCase());
+  }
+  async acquireLock(userId: string, token: string): Promise<boolean> {
+    if (this.locks.has(userId)) return false;
+    this.locks.set(userId, token);
+    return true;
+  }
+  async releaseLock(userId: string, token: string): Promise<void> {
+    if (this.locks.get(userId) === token) this.locks.delete(userId);
   }
 }

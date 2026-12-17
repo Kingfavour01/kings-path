@@ -130,6 +130,11 @@ test("new user: landing, registration, quest loop, activity, research, Coach, ac
   await expect(page.getByRole("button", { name: "Unpin from showcase" })).toBeVisible();
   await page.getByRole("button", { name: /Equip title/ }).click();
   await expect(page.getByText("Title equipped: The One Who Began")).toBeVisible();
+  // Native dialog: Escape closes it and focus returns to the card that opened it.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Close" })).toBeHidden();
+  await expect(first).toBeFocused();
+  await first.click();
   await page.getByRole("button", { name: "Close" }).click();
   await page.screenshot({ path: `${SHOTS}/08-achievements.png`, fullPage: true });
 

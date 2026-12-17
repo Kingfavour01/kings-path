@@ -97,6 +97,10 @@ create unique index if not exists ledger_one_reversal_per_entry
 create or replace function public.ledger_append_only() returns trigger
 language plpgsql as $$
 begin
+  -- Account deletion cascades from auth.users need to remove ledger rows.
+  if tg_op = 'DELETE' and current_user in ('service_role','postgres','supabase_admin','supabase_auth_admin') then
+    return old;
+  end if;
   raise exception 'ledger_entries is append-only; corrections must use reversal rows';
 end $$;
 
@@ -224,35 +228,37 @@ alter table public.achievement_journal enable row level security;
 alter table public.coach_messages enable row level security;
 alter table public.idempotency_keys enable row level security;
 
+-- Browser clients are read-only. XP, quests, activities, research, omens and
+-- achievements are written only by trusted server code using the service role.
 create policy "profiles_own_select" on public.profiles for select using (auth.uid() = id);
-create policy "profiles_own_insert" on public.profiles for insert with check (auth.uid() = id);
-create policy "profiles_own_update" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
-
 create policy "quests_own_select" on public.quests for select using (auth.uid() = user_id);
-create policy "quests_own_insert" on public.quests for insert with check (auth.uid() = user_id);
-create policy "quests_own_update" on public.quests for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "quests_own_delete" on public.quests for delete using (auth.uid() = user_id);
-
-create policy "proposals_own_all" on public.quest_proposals for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-
+create policy "proposals_own_select" on public.quest_proposals for select using (auth.uid() = user_id);
 create policy "ledger_own_select" on public.ledger_entries for select using (auth.uid() = user_id);
-create policy "ledger_own_insert" on public.ledger_entries for insert with check (auth.uid() = user_id);
--- No UPDATE or DELETE policy on ledger_entries: ordinary users can only append.
-
 create policy "activities_own_select" on public.activities for select using (auth.uid() = user_id);
-create policy "activities_own_insert" on public.activities for insert with check (auth.uid() = user_id);
-
-create policy "investigations_own_all" on public.investigations for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "research_links_own_all" on public.research_links for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "investigations_own_select" on public.investigations for select using (auth.uid() = user_id);
+create policy "research_links_own_select" on public.research_links for select using (auth.uid() = user_id);
 create policy "research_sessions_own_select" on public.research_sessions for select using (auth.uid() = user_id);
-create policy "research_sessions_own_insert" on public.research_sessions for insert with check (auth.uid() = user_id);
-
 create policy "omens_own_select" on public.omens for select using (auth.uid() = user_id);
-create policy "omens_own_insert" on public.omens for insert with check (auth.uid() = user_id);
+create policy "journal_own_select" on public.achievement_journal for select using (auth.uid() = user_id);
+create policy "coach_own_select" on public.coach_messages for select using (auth.uid() = user_id);
+create policy "idempotency_own_select" on public.idempotency_keys for select using (auth.uid() = user_id);
 
-create policy "journal_own_all" on public.achievement_journal for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "coach_own_all" on public.coach_messages for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "idempotency_own_all" on public.idempotency_keys for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+-- Defence in depth: revoke every client write grant on gameplay tables before
+-- any cutover. Without this, an authenticated browser could insert its own
+-- ledger_entries or update quests directly through the Supabase client.
+revoke all on public.profiles, public.quests, public.quest_proposals, public.ledger_entries,
+  public.activities, public.investigations, public.research_links, public.research_sessions,
+  public.omens, public.achievement_journal, public.coach_messages, public.idempotency_keys
+  from anon;
+revoke insert, update, delete, truncate, references, trigger on public.profiles, public.quests,
+  public.quest_proposals, public.ledger_entries, public.activities, public.investigations,
+  public.research_links, public.research_sessions, public.omens, public.achievement_journal,
+  public.coach_messages, public.idempotency_keys
+  from authenticated;
+grant select on public.profiles, public.quests, public.quest_proposals, public.ledger_entries,
+  public.activities, public.investigations, public.research_links, public.research_sessions,
+  public.omens, public.achievement_journal, public.coach_messages, public.idempotency_keys
+  to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Derived read-only views

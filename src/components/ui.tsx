@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ATTR_META, type AttributeKey } from "@/lib/types";
 
 export const ATTR_COLORS: Record<AttributeKey, string> = {
@@ -102,10 +102,35 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 }
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  if (!open) return null;
+  const ref = useRef<HTMLDialogElement>(null);
+  const previous = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open) {
+      previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+      previous.current?.focus?.();
+    }
+  }, [open]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
-      <div className="fade-in panel max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-b-none p-5 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+    <dialog
+      ref={ref}
+      className="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl border border-line bg-panel text-ink shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="fade-in max-h-[90vh] overflow-y-auto p-5">
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 className="display text-2xl text-ink">{title}</h2>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">
@@ -114,7 +139,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
         </div>
         {children}
       </div>
-    </div>
+    </dialog>
   );
 }
 

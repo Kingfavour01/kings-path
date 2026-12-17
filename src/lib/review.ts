@@ -109,8 +109,8 @@ export function reviewActivity(state: GameState, actionId: string, now: Date, ra
   if (!Number.isFinite(durationMinutes) || durationMinutes < 5 || durationMinutes > 480) {
     return reject("needs_detail", "Tell me how many minutes this took, between 5 and 480. Be honest, not generous.");
   }
-  if (!Number.isFinite(effort) || effort < 1 || effort > 5) {
-    return reject("needs_detail", "Rate your effort from 1 to 5.");
+  if (!Number.isFinite(effort) || !Number.isInteger(effort) || effort < 1 || effort > 5) {
+    return reject("needs_detail", "Rate your effort with a whole number from 1 to 5.");
   }
 
   if (category === "rest" || category === "setback") {
@@ -121,16 +121,18 @@ export function reviewActivity(state: GameState, actionId: string, now: Date, ra
     return { activity: { ...baseActivity, verdict: "approved", coachNote: note, xpAwarded: 0, split: [] }, entries: [] };
   }
 
-  // Duplicate farming guard: same normalised claim within 36 hours, or identical category and duration within 45 minutes.
+  // Duplicate farming guard: same normalised claim within 36 hours, or identical category and capped duration within 45 minutes.
   const norm = normalizedText(description);
+  const plannedMinutes = Math.min(180, Math.round(durationMinutes));
+  const cappedCandidate = effort === 5 && plannedMinutes > 120 ? 120 : plannedMinutes;
   for (const prev of state.activities) {
-    if (prev.verdict !== "approved" && prev.verdict !== "adjusted" && prev.verdict !== "needs_detail") continue;
+    if ((prev.verdict !== "approved" && prev.verdict !== "adjusted") || prev.xpAwarded <= 0) continue;
     const ageH = (now.getTime() - Date.parse(prev.at)) / 3600000;
     if (ageH < 0) continue;
     if (normalizedText(prev.description) === norm && ageH < 36) {
       return reject("rejected", "This looks like the same activity you already logged in the last 36 hours. Duplicate entries cannot be rewarded.");
     }
-    if (prev.category === category && prev.durationMinutes === baseActivity.durationMinutes && ageH * 60 < 45) {
+    if (prev.category === category && prev.durationMinutes === cappedCandidate && ageH * 60 < 45) {
       return reject("rejected", "A matching activity with the same category and duration was logged minutes ago. Duplicate entries cannot be rewarded.");
     }
   }
@@ -200,6 +202,36 @@ export interface ProposalInput {
 const CADENCES: Cadence[] = ["daily", "weekly", "long_term", "challenge"];
 const DIFFICULTIES: Difficulty[] = ["light", "standard", "hard", "severe", "legendary"];
 
+export interface QuestPlanInput {
+  cadence: Cadence;
+  difficulty: Difficulty;
+  durationMinutes: number;
+  sessions: number;
+  description: string;
+}
+
+/**
+ * Coach adjustment rules shared by proposal review and suggestion edits, so an
+ * approved modest quest cannot be edited into an inflated one before acceptance.
+ */
+export function adjustQuestPlan(plan: QuestPlanInput): { difficulty: Difficulty; durationMinutes: number; sessions: number; notes: string[] } {
+  let { difficulty, durationMinutes, sessions } = plan;
+  const notes: string[] = [];
+  if (plan.cadence === "daily" && sessions > 1) {
+    sessions = 1;
+    notes.push("Daily quests count as one sitting, so sessions were set to 1.");
+  }
+  if (durationMinutes > 180) {
+    durationMinutes = 180;
+    notes.push("Durations above 180 minutes are capped.");
+  }
+  if (difficulty === "legendary" && plan.description.length < 120) {
+    difficulty = "hard";
+    notes.push("A legendary quest needs a detailed plan, so it was set to Hard.");
+  }
+  return { difficulty, durationMinutes, sessions, notes };
+}
+
 export interface ProposalReview {
   proposal: ProposalRecord;
   quest?: Quest;
@@ -247,23 +279,13 @@ export function reviewProposal(state: GameState, actionId: string, now: Date, ra
   const risk = detectRisk(`${title} ${description}`);
   if (risk) return finish("rejected", CARE_NOTE[risk]);
 
-  let note = "";
-  let adjusted = false;
-  if (cadence === "daily" && sessions > 1) {
-    sessions = 1;
-    adjusted = true;
-    note += "Daily quests count as one sitting, so sessions were set to 1. ";
-  }
-  if (durationMinutes > 180) {
-    durationMinutes = 180;
-    adjusted = true;
-    note += "Durations above 180 minutes are capped. ";
-  }
-  if (difficulty === "legendary" && description.length < 120) {
-    difficulty = "hard";
-    adjusted = true;
-    note += "A legendary quest needs a detailed plan, so it was set to Hard. ";
-  }
+  const adjustedPlan = adjustQuestPlan({ cadence, difficulty, durationMinutes, sessions, description });
+  sessions = adjustedPlan.sessions;
+  durationMinutes = adjustedPlan.durationMinutes;
+  difficulty = adjustedPlan.difficulty;
+  const notes = adjustedPlan.notes;
+  const adjusted = notes.length > 0;
+  const note = notes.length > 0 ? `${notes.join(" ")} ` : "";
   const verdict: Verdict = adjusted ? "adjusted" : "approved";
   const xpPreview = computeQuestXp({ difficulty, durationMinutes, sessions });
   const coachNote = (
@@ -327,12 +349,12 @@ const DRAFT_TEMPLATES: Record<AttributeKey, DraftTemplate[]> = {
   ],
 };
 
-/** Drafts up to two quests aimed at the user's weakest attributes. */
-export function draftQuests(state: GameState, now: Date): Quest[] {
+/** Drafts up to `limit` quests aimed at the user's weakest attributes. */
+export function draftQuests(state: GameState, now: Date, limit = 2): Quest[] {
   const tz = state.profile.timezone;
   const today = localDate(now, tz);
   const already = Object.values(state.quests).filter((q) => q.origin === "coach" && localDate(new Date(q.createdAt), tz) === today);
-  const room = 2 - already.length;
+  const room = limit - already.length;
   if (room <= 0) return [];
   const existingTitles = new Set([...Object.values(state.quests), ...state.proposals].map((q) => q.title.toLowerCase()));
   const ranked = [...ATTRIBUTES].sort((a, b) => state.xp[a] - state.xp[b]);
@@ -445,6 +467,7 @@ export function buildSpecialQuest(tier: Exclude<RollTier, "none">, now: Date, tz
     status: "active",
     verdict: "approved",
     acceptedAt: now.toISOString(),
+    timezone: tz,
     expiresAt,
     coachNote: `Daily omen quest. Expires at the end of your local day (${localDate(now, tz)}).`,
     createdAt: now.toISOString(),

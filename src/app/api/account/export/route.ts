@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const userId = requireUser(req);
+    const userId = await requireUser(req);
     const data = await exportUser(userId);
     return new Response(JSON.stringify(data, null, 2), {
       status: 200,

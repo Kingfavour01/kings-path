@@ -7,7 +7,7 @@
   --color-line: #2b241c;
   --color-ink: #f4ecdc;
   --color-muted: #a79b87;
-  --color-faint: #786d5d;
+  --color-faint: #938771;
   --color-ember: #e8873a;
   --color-gold: #d8b061;
   --color-steel: #8b97a3;
@@ -141,7 +141,7 @@ body {
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .input::placeholder {
-    color: #786d5d;
+    color: #938771;
   }
   .input:focus {
     border-color: #e8873a;
@@ -301,6 +301,25 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Touch targets: at least 44px on phones and tablets */
+@media (pointer: coarse) {
+  .btn,
+  .btn-sm,
+  .chip,
+  .nav-link,
+  button,
+  .input {
+    min-height: 44px;
+  }
+  .chip {
+    padding-left: 0.85rem;
+    padding-right: 0.85rem;
+  }
+  .input {
+    font-size: 16px;
   }
 }
 

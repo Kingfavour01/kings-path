@@ -41,11 +41,12 @@ export default function AchievementsPage() {
   async function togglePin(a: AchievementView) {
     if (pending) return;
     setPending("pin");
-    const next = pinned.includes(a.code) ? pinned.filter((c) => c !== a.code) : [...pinned, a.code].slice(0, 6);
+    const next = pinned.includes(a.code) ? pinned.filter((c) => c !== a.code) : [...pinned, a.code];
     const res = await act("/api/profile", { pinned: next });
     setPending(null);
     if (res.ok) notify(pinned.includes(a.code) ? "Removed from showcase." : "Pinned to your showcase.", "ok");
   }
+  const maxPinned = view.plan.hasPro ? 6 : 3;
 
   async function toggleTitle(a: AchievementView) {
     if (pending || !a.title) return;
@@ -75,7 +76,7 @@ export default function AchievementsPage() {
       <PageHeader
         eyebrow="Marks that were earned"
         title="Achievements"
-        sub="Seventy-three achievements, unlocked once each from your real records. Hidden ones stay masked until earned. Some grant titles you can wear; up to six can be pinned to your showcase."
+        sub={`Seventy-three achievements, unlocked once each from your real records. Hidden ones stay masked until earned. Some grant titles you can wear; up to ${maxPinned === 6 ? "six" : "three"} can be pinned to your showcase on your plan.`}
         right={
           <div className="panel px-4 py-3 text-center">
             <p className="display text-3xl text-gold">{unlockedCount}<span className="text-lg text-faint"> / {achievements.length}</span></p>
@@ -227,8 +228,8 @@ export default function AchievementsPage() {
                     <p className="text-xs text-faint">No notes yet. What did earning this one teach you?</p>
                   ) : (
                     <ul className="space-y-1.5">
-                      {(journal[current.code] ?? []).map((j, i) => (
-                        <li key={i} className="panel-quiet px-3 py-2 text-xs">
+                      {(journal[current.code] ?? []).map((j) => (
+                        <li key={`${j.at}-${j.note}`} className="panel-quiet px-3 py-2 text-xs">
                           <p className="leading-relaxed text-ink">{j.note}</p>
                           <p className="mt-1 text-[10px] text-faint">{fmtDate(j.at, profile.timezone, true)}</p>
                         </li>
@@ -244,7 +245,7 @@ export default function AchievementsPage() {
                 </div>
               </>
             )}
-            <p className="text-[11px] text-faint">Your timezone is {profile.timezone}; local date {today.date}. Pinned: {pinned.length}/6. Titles earned: {titles.length}.</p>
+            <p className="text-[11px] text-faint">Your timezone is {profile.timezone}; local date {today.date}. Pinned: {pinned.length}/{maxPinned}. Titles earned: {titles.length}.</p>
           </div>
         )}
       </Modal>

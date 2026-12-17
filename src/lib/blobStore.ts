@@ -7,6 +7,11 @@ function emailKey(email: string): string {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
 }
 
+function isExistsError(e: unknown): boolean {
+  const msg = String((e as Error)?.message || e);
+  return /already exists|blob.*exists|overwrite|409/i.test(msg);
+}
+
 async function readJson<T>(pathname: string): Promise<T | null> {
   const res = await get(pathname, { access: "private", useCache: false });
   if (!res || res.statusCode !== 200 || !res.stream) return null;
@@ -16,6 +21,11 @@ async function readJson<T>(pathname: string): Promise<T | null> {
   } catch {
     return null;
   }
+}
+
+async function deletePath(pathname: string): Promise<void> {
+  const res = await get(pathname, { access: "private", useCache: false });
+  if (res && res.statusCode === 200 && res.blob?.url) await del(res.blob.url);
 }
 
 async function listAll(prefix: string): Promise<{ pathname: string; url: string }[]> {
@@ -75,8 +85,24 @@ export class BlobStore implements DataStore {
     return `kp/auth/${emailKey(email)}.json`;
   }
 
+  private authIndexPath(userId: string): string {
+    return `kp/auth-by-user/${userId}.json`;
+  }
+
+  private lockPath(userId: string): string {
+    return `kp/u/${userId}/lock.json`;
+  }
+
   async getAuthByEmail(email: string): Promise<AuthUser | null> {
     return readJson<AuthUser>(this.authPath(email));
+  }
+
+  async getAuthByUserId(userId: string): Promise<AuthUser | null> {
+    if (!/^[A-Za-z0-9_-]+$/.test(userId)) return null;
+    const idx = await readJson<{ email?: string }>(this.authIndexPath(userId));
+    if (!idx?.email) return null;
+    const auth = await this.getAuthByEmail(idx.email);
+    return auth && auth.userId === userId ? auth : null;
   }
 
   async createAuth(user: AuthUser): Promise<boolean> {
@@ -88,17 +114,55 @@ export class BlobStore implements DataStore {
         allowOverwrite: false,
         contentType: "application/json",
       });
-      return true;
     } catch (e) {
-      const msg = String((e as Error)?.message || e);
-      if (/already exists|blob.*exists|overwrite/i.test(msg)) return false;
+      if (isExistsError(e)) return false;
       throw e;
     }
+    try {
+      await put(this.authIndexPath(user.userId), JSON.stringify({ email: user.email }), {
+        access: "private",
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: "application/json",
+      });
+    } catch (e) {
+      await deletePath(pathname);
+      throw e;
+    }
+    return true;
   }
 
   async deleteAuth(email: string): Promise<void> {
-    const pathname = this.authPath(email);
-    const res = await get(pathname, { access: "private", useCache: false });
-    if (res && res.statusCode === 200 && res.blob?.url) await del(res.blob.url);
+    const auth = await this.getAuthByEmail(email);
+    await deletePath(this.authPath(email));
+    if (auth?.userId) await deletePath(this.authIndexPath(auth.userId));
+  }
+
+  async acquireLock(userId: string, token: string, ttlMs: number): Promise<boolean> {
+    if (!/^[A-Za-z0-9_-]+$/.test(userId)) throw new Error("invalid userId");
+    const pathname = this.lockPath(userId);
+    try {
+      await put(pathname, JSON.stringify({ token, expiresAt: Date.now() + ttlMs }), {
+        access: "private",
+        addRandomSuffix: false,
+        allowOverwrite: false,
+        contentType: "application/json",
+      });
+      return true;
+    } catch (e) {
+      if (!isExistsError(e)) throw e;
+    }
+    const existing = await readJson<{ token?: string; expiresAt?: number }>(pathname);
+    if (existing && typeof existing.expiresAt === "number" && existing.expiresAt <= Date.now()) {
+      await this.releaseLock(userId, existing.token ?? "");
+    }
+    return false;
+  }
+
+  async releaseLock(userId: string, token: string): Promise<void> {
+    if (!/^[A-Za-z0-9_-]+$/.test(userId)) return;
+    const pathname = this.lockPath(userId);
+    const existing = await readJson<{ token?: string }>(pathname);
+    if (existing && existing.token === token) await deletePath(pathname);
   }
 }

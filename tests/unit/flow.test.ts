@@ -22,7 +22,10 @@ import {
   updateProfile,
 } from "@/lib/engine";
 import { deterministicReply } from "@/lib/ai";
+import { hashPassword, SCRYPT_LEGACY } from "@/lib/auth";
 import { fold } from "@/lib/fold";
+import { computeStats } from "@/lib/stats";
+import { buildView, VIEW_LIMITS } from "@/lib/view";
 import { ACHIEVEMENTS } from "@/lib/achievements";
 import type { EngineOutput } from "@/lib/engine";
 import type { GameState } from "@/lib/fold";
@@ -87,6 +90,20 @@ describe("registration and honest starting state", () => {
     expect(await authenticate("nobody@example.com", PASSWORD, store)).toBeNull();
     const auth = await store.getAuthByEmail("auth@example.com");
     expect(auth?.passwordHash).not.toContain(PASSWORD);
+    expect(auth?.passwordParams?.N).toBe(1 << 17);
+  });
+
+  it("still signs in accounts created with the older scrypt cost", async () => {
+    const legacy = await hashPassword("LegacyPass1", "legacy-salt", SCRYPT_LEGACY);
+    await store.createAuth({
+      userId: "u-legacy",
+      email: "legacy@example.com",
+      passwordHash: legacy.hash,
+      salt: legacy.salt,
+      createdAt: now.toISOString(),
+    });
+    expect(await authenticate("legacy@example.com", "LegacyPass1", store)).toMatchObject({ userId: "u-legacy" });
+    expect(await authenticate("legacy@example.com", "WrongPass1", store)).toBeNull();
   });
 });
 
@@ -119,15 +136,38 @@ describe("quest loop, ledger and XP integrity", () => {
     expect(again.state.ledger).toHaveLength(2);
   });
 
-  it("cannot complete a suggested or expired quest", async () => {
+  it("cannot complete a suggested quest and a missed non-starter quest expires", async () => {
     const { userId } = await reg("exp@example.com");
     await expectDomainError(act(userId, (s, a) => completeQuest(s, a, now, "starter-cold-open")), "NOT_ACCEPTED");
-    await act(userId, (s, a) => acceptQuest(s, a, now, "starter-cold-open"));
-    now = new Date("2026-12-17T23:30:00Z"); // next local day: active quest expired
-    await expectDomainError(act(userId, (s, a) => completeQuest(s, a, now, "starter-cold-open")), "EXPIRED");
+    const proposed = await act(userId, (s, a) =>
+      proposeQuest(s, a, now, {
+        title: "Evening Recall",
+        description: "Write down everything I remember from today's lecture without notes, then check the gaps against the slides.",
+        cadence: "daily",
+        difficulty: "standard",
+        durationMinutes: 45,
+        sessions: 1,
+        attributes: [{ key: "KNO", weight: 1 }],
+      }),
+    );
+    const qid = (proposed.result.quest as { id: string }).id;
+    await act(userId, (s, a) => acceptQuest(s, a, now, qid));
+    now = new Date("2026-12-17T23:30:00Z"); // next local day: active proposal quest expired
+    await expectDomainError(act(userId, (s, a) => completeQuest(s, a, now, qid)), "EXPIRED");
     const view = await getView(userId, store, now);
-    expect(view.quests.find((q) => q.id === "starter-cold-open")?.status).toBe("expired");
+    expect(view.quests.find((q) => q.id === qid)?.status).toBe("expired");
     expect(view.totalXp).toBe(0);
+  });
+
+  it("renews a missed recurring starter quest on the next local day instead of losing it", async () => {
+    const { userId } = await reg("renew@example.com");
+    await act(userId, (s, a) => acceptQuest(s, a, now, "starter-cold-open"));
+    now = new Date("2026-12-17T23:30:00Z"); // 00:30 next local day in Lagos
+    const before = await getView(userId, store, now);
+    expect(before.quests.find((q) => q.id === "starter-cold-open")?.status).toBe("active");
+    const done = await act(userId, (s, a) => completeQuest(s, a, now, "starter-cold-open"));
+    expect(done.result.xpAwarded).toBe(12);
+    expect(done.state.totalXp).toBe(12);
   });
 
   it("weekly quests complete once per local week and return next week", async () => {
@@ -310,14 +350,29 @@ describe("quest proposals and Coach drafts", () => {
     expect(quest.status).toBe("suggested");
     expect(quest.origin).toBe("proposal");
     expect(out.state.totalXp).toBe(0);
+    // Editing a daily quest cannot inflate its workload: the Coach rules run again on edit.
     const edited = await act(userId, (s, a) => editQuest(s, a, now, quest.id, { sessions: 2, title: "Morning Lecture Review, Twice" }));
-    expect(edited.result.quest).toMatchObject({ sessions: 2, title: "Morning Lecture Review, Twice" });
+    expect(edited.result.quest).toMatchObject({ sessions: 1, title: "Morning Lecture Review, Twice" });
     await act(userId, (s, a) => acceptQuest(s, a, now, quest.id));
     await expectDomainError(act(userId, (s, a) => editQuest(s, a, now, quest.id, { title: "Nope" })), "NOT_EDITABLE");
     const done = await act(userId, (s, a) => completeQuest(s, a, now, quest.id, 2));
-    expect(done.result.xpAwarded).toBe(Math.round(35 * 1.0 * 2)); // 70 (45 min sits in the 31-60 band)
-    expect(done.state.xp.KNO).toBe(70);
+    expect(done.result.xpAwarded).toBe(35);
+    expect(done.state.xp.KNO).toBe(35);
     expect(done.state.unlocked["proposals-1"]).toBeTruthy();
+  });
+
+  it("blocks editing a modest suggestion into an inflated one before acceptance", async () => {
+    const { userId } = await reg("prop-edit@example.com");
+    const out = await act(userId, (s, a) => proposeQuest(s, a, now, good));
+    const quest = out.result.quest as { id: string };
+    const edited = await act(userId, (s, a) =>
+      editQuest(s, a, now, quest.id, { durationMinutes: 240, difficulty: "legendary", sessions: 4, description: "Too short to be detailed." }),
+    );
+    const q = edited.result.quest as { durationMinutes: number; difficulty: string; sessions: number; coachNote: string };
+    expect(q.durationMinutes).toBe(180);
+    expect(q.difficulty).toBe("hard");
+    expect(q.sessions).toBe(1);
+    expect(q.coachNote).toContain("Adjusted on edit");
   });
 
   it("adjusts inflated proposals instead of accepting them as written", async () => {
@@ -500,7 +555,120 @@ describe("Coach chat and settings", () => {
     await expectDomainError(deleteAccountWithEmail(userId, "bye@example.com", "WrongPass1", store), "BAD_PASSWORD");
     await deleteAccountWithEmail(userId, "bye@example.com", PASSWORD, store);
     expect(await store.getAuthByEmail("bye@example.com")).toBeNull();
+    expect(await store.getAuthByUserId(userId)).toBeNull();
     expect(await store.listEvents(userId)).toHaveLength(0);
     expect(await authenticate("bye@example.com", PASSWORD, store)).toBeNull();
+  });
+});
+
+describe("review hardening", () => {
+  it("serialises concurrent actions so double-submits cannot pay twice", async () => {
+    const { userId } = await reg("race@example.com");
+    await act(userId, (s, a) => acceptQuest(s, a, now, "starter-iron-body"));
+    const results = await Promise.allSettled([
+      act(userId, (s, a) => completeQuest(s, a, now, "starter-iron-body"), "race-complete-key-0001"),
+      act(userId, (s, a) => completeQuest(s, a, now, "starter-iron-body"), "race-complete-key-0002"),
+    ]);
+    const ok = results.filter((r) => r.status === "fulfilled");
+    const failed = results.filter((r) => r.status === "rejected");
+    expect(ok).toHaveLength(1);
+    expect(failed).toHaveLength(1);
+    expect((failed[0] as PromiseRejectedResult).reason).toBeInstanceOf(DomainError);
+    const state = await getUserState(userId, store, now);
+    expect(state.totalXp).toBe(28);
+    expect(state.ledger).toHaveLength(1);
+  });
+
+  it("draws at most one omen quest when two roll requests race", async () => {
+    const { userId } = await reg("raceroll@example.com");
+    await Promise.allSettled([
+      act(userId, (s, a) => drawOmen(s, a, now, () => 50), "race-roll-key-0001"),
+      act(userId, (s, a) => drawOmen(s, a, now, () => 50), "race-roll-key-0002"),
+    ]);
+    const { events, state } = await loadGame(userId, store, now);
+    expect(events.filter((e) => e.type === "roll.drawn")).toHaveLength(1);
+    expect(Object.values(state.quests).filter((q) => q.origin === "roll")).toHaveLength(1);
+    expect(state.totalXp).toBe(0);
+  });
+
+  it("rate-limits timezone changes and anchors daily quests to the timezone they were accepted in", async () => {
+    store = new MemoryStore();
+    const t0 = new Date("2026-12-17T22:30:00Z"); // 12:30 in Honolulu, 23:30 in Lagos
+    const { userId } = await registerUser({ email: "tz@example.com", password: PASSWORD, displayName: "Traveler", timezone: "Pacific/Honolulu" }, store, t0);
+    await runAction(userId, undefined, (s, a) => acceptQuest(s, a, t0, "starter-cold-open"), store, t0);
+    const first = await runAction(userId, undefined, (s, a) => completeQuest(s, a, t0, "starter-cold-open"), store, t0);
+    expect(first.result.xpAwarded).toBe(12);
+    // One change is allowed, then a 7-day cooldown holds.
+    await runAction(userId, undefined, (s, a) => updateProfile(s, a, t0, { timezone: "Africa/Lagos" }), store, t0);
+    await expectDomainError(runAction(userId, undefined, (s, a) => updateProfile(s, a, t0, { timezone: "UTC" }), store, t0), "TIMEZONE_COOLDOWN");
+    const later = new Date(t0.getTime() + 7 * 86400000 + 1000);
+    const moved = await runAction(userId, undefined, (s, a) => updateProfile(s, a, later, { timezone: "UTC" }), store, later);
+    expect(moved.state.profile.timezone).toBe("UTC");
+    // In Lagos it is now 18 Dec, but the quest was accepted in Honolulu where it is still 17 Dec.
+    const t1 = new Date("2026-12-17T23:30:00Z");
+    await expectDomainError(runAction(userId, undefined, (s, a) => completeQuest(s, a, t1, "starter-cold-open"), store, t1), "ALREADY_COMPLETED");
+    const state = await getUserState(userId, store, t1);
+    expect(state.totalXp).toBe(12);
+  });
+
+  it("caps view history while keeping full history in the export", async () => {
+    const { userId } = await reg("cap@example.com");
+    const state = await getUserState(userId, store, now);
+    const mk = (i: number) => ({ id: `e-${i}`, at: now.toISOString(), kind: "activity" as const, refId: `r-${i}`, attribute: "STR" as const, delta: 1, note: "n", actionId: `a-${i}` });
+    state.ledger = Array.from({ length: VIEW_LIMITS.ledger + 25 }, (_, i) => mk(i));
+    const actView = buildView(state, now);
+    expect(actView.ledger).toHaveLength(VIEW_LIMITS.ledger);
+    expect(actView.ledger[0].id).toBe(`e-${VIEW_LIMITS.ledger + 24}`);
+    state.activities = Array.from({ length: VIEW_LIMITS.activities + 5 }, (_, i) => ({
+      id: `a-${i}`,
+      at: now.toISOString(),
+      localDate: "2026-12-17",
+      description: "d",
+      category: "training" as const,
+      durationMinutes: 10,
+      effort: 3,
+      verdict: "approved" as const,
+      coachNote: "",
+      xpAwarded: 5,
+      split: [],
+      actionId: `act-${i}`,
+    }));
+    expect(buildView(state, now).activities).toHaveLength(VIEW_LIMITS.activities);
+    const exported = await exportUser(userId, store, now);
+    expect(Array.isArray(exported.rawEvents)).toBe(true);
+  });
+
+  it("rejects fractional effort and catches duplicates using capped duration", async () => {
+    const { userId } = await reg("effort@example.com");
+    const fractional = await act(userId, (s, a) => logActivity(s, a, now, { description: "Read two chapters of the economics textbook carefully", category: "study", durationMinutes: 30, effort: 3.5 }));
+    expect(fractional.result.verdict).toBe("needs_detail");
+    const first = await act(userId, (s, a) => logActivity(s, a, now, { description: "Studied advanced calculus problems for four hours straight", category: "study", durationMinutes: 240, effort: 3 }));
+    expect((first.result.activity as { durationMinutes: number }).durationMinutes).toBe(180);
+    const dup = await act(userId, (s, a) => logActivity(s, a, now, { description: "Worked through calculus integrals and derivatives without notes", category: "study", durationMinutes: 240, effort: 4 }));
+    expect(dup.result.verdict).toBe("rejected");
+  });
+
+  it("keeps past weeks measured against the target that was active then", async () => {
+    const entry = (id: string, at: string, delta: number) => ({ id, at, kind: "activity" as const, refId: id, attribute: "STR" as const, delta, note: "n", actionId: `h-${id}` });
+    const ledger = [entry("w1", "2026-12-08T10:00:00Z", 100), entry("w2", "2026-12-15T10:00:00Z", 100)];
+    const changes = [
+      { at: "2026-12-01T00:00:00Z", target: 300 },
+      { at: "2026-12-14T10:00:00Z", target: 50 },
+    ];
+    const stats = computeStats({
+      ledger,
+      activities: [],
+      sessions: [],
+      investigations: [],
+      quests: [],
+      rolls: [],
+      journal: {},
+      weeklyXpTarget: 50,
+      weeklyTargetChanges: changes,
+      timezone: "UTC",
+      now: new Date("2026-12-17T10:00:00Z"),
+    });
+    // Week 1 had 100 XP against a 300 target; week 2 had 100 XP against the new 50 target.
+    expect(stats.weeksHitTarget).toBe(1);
   });
 });

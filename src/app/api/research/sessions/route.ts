@@ -5,7 +5,7 @@ import { logResearchSession } from "@/lib/engine";
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = requireUser(req);
+    const userId = await requireUser(req);
     const body = await readBody<{ investigationId?: string; minutes?: number; notes?: string }>(req);
     const outcome = await runAction(userId, actionIdFrom(req, body), (s, a, now) =>
       logResearchSession(s, a, now, String(body.investigationId ?? ""), { minutes: Number(body.minutes), notes: body.notes ? String(body.notes) : "" }),

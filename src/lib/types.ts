@@ -41,6 +41,8 @@ export interface Quest {
   verdict?: Verdict;
   createdAt: string;
   acceptedAt?: string;
+  /** Timezone active when the quest was accepted; its reset window stays anchored to this. */
+  timezone?: string;
   expiresAt?: string;
   completedAt?: string;
   completedPeriodKey?: string;
@@ -140,7 +142,11 @@ export type AnimationIntensity = "off" | "subtle" | "full";
 export interface Profile {
   displayName: string;
   timezone: string;
+  /** When the account last changed timezone (ISO). Mechanics limit how often this can move. */
+  timezoneChangedAt?: string;
   weeklyXpTarget: number;
+  /** Append-only history of weekly target values, so past weeks keep the target they were measured against. */
+  weeklyTargetChanges?: { at: string; target: number }[];
   soundEnabled: boolean;
   animationIntensity: AnimationIntensity;
   equippedTitle: string | null;
@@ -179,8 +185,8 @@ interface EventBase {
 export type DomainEvent = EventBase &
   (
     | { type: "quest.suggested"; quest: Quest }
-    | { type: "quest.accepted"; questId: string; acceptedAt: string; expiresAt: string; periodKey: string }
-    | { type: "quest.edited"; questId: string; patch: Partial<Pick<Quest, "title" | "description" | "durationMinutes" | "difficulty" | "sessions" | "attributes">>; }
+    | { type: "quest.accepted"; questId: string; acceptedAt: string; expiresAt: string; periodKey: string; timezone?: string }
+    | { type: "quest.edited"; questId: string; patch: Partial<Pick<Quest, "title" | "description" | "durationMinutes" | "difficulty" | "sessions" | "attributes" | "coachNote">>; }
     | { type: "quest.dismissed"; questId: string }
     | {
         type: "quest.completed";
@@ -198,7 +204,7 @@ export type DomainEvent = EventBase &
     | { type: "research.session"; session: ResearchSession; entries: LedgerEntry[]; investigation?: Investigation }
     | { type: "research.concluded"; investigationId: string; concludedAt: string; bonusXp: number; entries: LedgerEntry[]; investigation?: Investigation }
     | { type: "roll.drawn"; roll: Roll; quest?: Quest }
-    | { type: "profile.updated"; patch: Partial<Pick<Profile, "displayName" | "timezone" | "weeklyXpTarget" | "soundEnabled" | "animationIntensity" | "equippedTitle" | "pinned">> }
+    | { type: "profile.updated"; patch: Partial<Pick<Profile, "displayName" | "timezone" | "timezoneChangedAt" | "weeklyXpTarget" | "soundEnabled" | "animationIntensity" | "equippedTitle" | "pinned">> }
     | { type: "achievement.journaled"; code: string; note: string }
     | { type: "coach.chat"; userMessage: CoachMessage; reply: CoachMessage }
     | { type: "ledger.reversal"; entry: LedgerEntry }

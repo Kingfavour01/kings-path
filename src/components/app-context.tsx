@@ -21,6 +21,7 @@ interface Toast {
 interface AppCtxValue {
   view: StateView | null;
   loading: boolean;
+  loadError: string | null;
   busy: boolean;
   act: (path: string, body?: Record<string, unknown>, actionId?: string) => Promise<ActResult>;
   refresh: () => Promise<void>;
@@ -49,6 +50,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [view, setView] = useState<StateView | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const viewRef = useRef<StateView | null>(null);
@@ -61,16 +63,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch("/api/state", { cache: "no-store" });
       if (res.status === 401) {
+        setView(null);
         router.replace("/login");
         return;
       }
-      const data = await res.json();
-      if (data?.ok && data.view) setView(data.view);
+      let data: { ok?: boolean; view?: StateView } | null = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data?.ok || !data.view) {
+        const message = "The server could not open your ledger. Your saved progress is safe. Please try again.";
+        setLoadError(message);
+        notify(message, "error");
+        return;
+      }
+      setView(data.view);
     } catch {
-      notify("Could not reach the server. Check your connection and try again.", "error");
+      const message = "Could not reach the server. Check your connection and try again. Your saved progress is safe.";
+      setLoadError(message);
+      notify(message, "error");
     } finally {
       setLoading(false);
     }
@@ -162,8 +180,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AppCtxValue>(
-    () => ({ view, loading, busy: busy > 0, act, refresh, logout, notify, chime }),
-    [view, loading, busy, act, refresh, logout, notify, chime],
+    () => ({ view, loading, loadError, busy: busy > 0, act, refresh, logout, notify, chime }),
+    [view, loading, loadError, busy, act, refresh, logout, notify, chime],
   );
 
   return (

@@ -1,7 +1,28 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
 export const SESSION_COOKIE = "kp_session";
 export const SESSION_TTL_DAYS = 30;
+
+export interface ScryptParams {
+  N: number;
+  r: number;
+  p: number;
+}
+
+/** Current password KDF settings (OWASP-recommended scrypt cost). */
+export const SCRYPT_CURRENT: ScryptParams = { N: 1 << 17, r: 8, p: 1 };
+/** Node's historic defaults, kept so existing accounts can still sign in. */
+export const SCRYPT_LEGACY: ScryptParams = { N: 1 << 14, r: 8, p: 1 };
+
+function derive(password: string, salt: string, keylen: number, params: ScryptParams): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const maxmem = Math.max(64 * 1024 * 1024, 512 * params.N * params.r);
+    scrypt(password, salt, keylen, { N: params.N, r: params.r, p: params.p, maxmem }, (err, key) => {
+      if (err) reject(err);
+      else resolve(key as Buffer);
+    });
+  });
+}
 
 function secret(): string {
   const s = process.env.AUTH_SECRET;
@@ -27,14 +48,23 @@ export function passwordProblem(password: string): string | null {
   return null;
 }
 
-export function hashPassword(password: string, salt = randomBytes(16).toString("hex")): { hash: string; salt: string } {
-  const hash = scryptSync(password, salt, 64).toString("hex");
-  return { hash, salt };
+export async function hashPassword(
+  password: string,
+  salt = randomBytes(16).toString("hex"),
+  params: ScryptParams = SCRYPT_CURRENT,
+): Promise<{ hash: string; salt: string; params: ScryptParams }> {
+  const hash = (await derive(password, salt, 64, params)).toString("hex");
+  return { hash, salt, params };
 }
 
-export function verifyPassword(password: string, salt: string, expectedHash: string): boolean {
+export async function verifyPassword(
+  password: string,
+  salt: string,
+  expectedHash: string,
+  params: ScryptParams = SCRYPT_LEGACY,
+): Promise<boolean> {
   try {
-    const actual = scryptSync(password, salt, 64);
+    const actual = await derive(password, salt, 64, params);
     const expected = Buffer.from(expectedHash, "hex");
     return actual.length === expected.length && timingSafeEqual(actual, expected);
   } catch {

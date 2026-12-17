@@ -22,6 +22,14 @@ export class FileStore implements DataStore {
   private authPath(email: string): string {
     return path.join(this.root, "auth", `${emailKey(email)}.json`);
   }
+  private authIndexPath(userId: string): string {
+    if (!/^[A-Za-z0-9_-]+$/.test(userId)) throw new Error("invalid userId");
+    return path.join(this.root, "auth-by-user", `${userId}.json`);
+  }
+  private lockPath(userId: string): string {
+    if (!/^[A-Za-z0-9_-]+$/.test(userId)) throw new Error("invalid userId");
+    return path.join(this.root, "locks", `${userId}.json`);
+  }
   async listEvents(userId: string): Promise<StoredEvent[]> {
     const dir = this.dir(userId);
     let files: string[] = [];
@@ -60,18 +68,64 @@ export class FileStore implements DataStore {
       return null;
     }
   }
+  async getAuthByUserId(userId: string): Promise<AuthUser | null> {
+    try {
+      const idx = JSON.parse(await fs.readFile(this.authIndexPath(userId), "utf8")) as { email?: string };
+      if (!idx.email) return null;
+      const auth = await this.getAuthByEmail(idx.email);
+      return auth && auth.userId === userId ? auth : null;
+    } catch {
+      return null;
+    }
+  }
   async createAuth(user: AuthUser): Promise<boolean> {
     const file = this.authPath(user.email);
     await fs.mkdir(path.dirname(file), { recursive: true });
+    let ok = false;
     try {
       await fs.writeFile(file, JSON.stringify(user), { encoding: "utf8", flag: "wx" });
-      return true;
+      ok = true;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
       throw e;
     }
+    if (ok) {
+      const idx = this.authIndexPath(user.userId);
+      await fs.mkdir(path.dirname(idx), { recursive: true });
+      await fs.writeFile(idx, JSON.stringify({ email: user.email }), "utf8");
+      return true;
+    }
+    return false;
   }
   async deleteAuth(email: string): Promise<void> {
+    const auth = await this.getAuthByEmail(email);
     await fs.rm(this.authPath(email), { force: true });
+    if (auth?.userId) await fs.rm(this.authIndexPath(auth.userId), { force: true });
+  }
+  async acquireLock(userId: string, token: string, ttlMs: number): Promise<boolean> {
+    const file = this.lockPath(userId);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    try {
+      await fs.writeFile(file, JSON.stringify({ token, expiresAt: Date.now() + ttlMs }), { encoding: "utf8", flag: "wx" });
+      return true;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    }
+    try {
+      const raw = JSON.parse(await fs.readFile(file, "utf8")) as { expiresAt?: number };
+      if (typeof raw.expiresAt === "number" && raw.expiresAt <= Date.now()) await fs.rm(file, { force: true });
+    } catch {
+      // Another worker already moved or removed the lock; retry on the next loop.
+    }
+    return false;
+  }
+  async releaseLock(userId: string, token: string): Promise<void> {
+    const file = this.lockPath(userId);
+    try {
+      const raw = JSON.parse(await fs.readFile(file, "utf8")) as { token?: string };
+      if (raw.token === token) await fs.rm(file, { force: true });
+    } catch {
+      // Missing lock file is fine.
+    }
   }
 }

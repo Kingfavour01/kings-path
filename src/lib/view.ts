@@ -57,6 +57,15 @@ export interface DayXp {
   xp: number;
 }
 
+/** Hard limits so the per-request view never grows without bound. Full history stays in the account export. */
+export const VIEW_LIMITS = {
+  ledger: 100,
+  activities: 200,
+  sessions: 200,
+  coach: 100,
+  proposals: 50,
+} as const;
+
 export interface StateView {
   serverNow: string;
   profile: Profile;
@@ -88,15 +97,22 @@ export interface StateView {
   };
 }
 
-export function questView(q: Quest, now: Date, tz: string): QuestView {
+export function questView(q: Quest, now: Date, fallbackTz: string): QuestView {
+  const tz = q.timezone || fallbackTz;
   const recurring = q.cadence === "daily" || q.cadence === "weekly";
   const periodKey = periodKeyFor(q.cadence, q.id, now, tz);
   let status = q.status;
   let expiresAt = q.expiresAt;
-  if (status === "active" && expiresAt && Date.parse(expiresAt) <= now.getTime()) status = "expired";
   if (status === "completed" && recurring && q.completedPeriodKey !== periodKey) {
     status = "active";
     expiresAt = expiryFor(q.cadence, now, tz).toISOString();
+  } else if (status === "active" && expiresAt && Date.parse(expiresAt) <= now.getTime()) {
+    if (q.origin === "starter" && recurring) {
+      // Recurring starter quests renew quietly each local period instead of disappearing for good.
+      expiresAt = expiryFor(q.cadence, now, tz).toISOString();
+    } else {
+      status = "expired";
+    }
   }
   return {
     id: q.id,
@@ -217,19 +233,19 @@ export function buildView(state: GameState, now: Date): StateView {
   });
   return {
     serverNow: now.toISOString(),
-    profile: state.profile,
+    profile: { ...state.profile, weeklyTargetChanges: undefined },
     level: info,
     attributes: ATTRIBUTES.map((k) => ({ key: k, ...ATTR_META[k], xp: state.xp[k], info: levelInfo(state.xp[k]) })),
     xp: state.xp,
     totalXp: state.totalXp,
     stats: state.stats,
     quests: state.questOrder.map((id) => questView(state.quests[id], now, tz)).filter(Boolean),
-    proposals: [...state.proposals].reverse(),
-    ledger: [...state.ledger].reverse(),
-    activities: [...state.activities].reverse(),
+    proposals: [...state.proposals].reverse().slice(0, VIEW_LIMITS.proposals),
+    ledger: [...state.ledger].reverse().slice(0, VIEW_LIMITS.ledger),
+    activities: [...state.activities].reverse().slice(0, VIEW_LIMITS.activities),
     investigations: [...state.investigations].reverse(),
-    sessions: [...state.sessions].reverse(),
-    coach: state.coach,
+    sessions: [...state.sessions].reverse().slice(0, VIEW_LIMITS.sessions),
+    coach: state.coach.slice(-VIEW_LIMITS.coach),
     achievements,
     titles: deriveTitles(state.unlocked),
     journal: state.journal,

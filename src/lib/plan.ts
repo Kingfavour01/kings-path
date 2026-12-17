@@ -26,3 +26,8 @@ export function hasPro(profile: Pick<Profile, "plan" | "proUntil">, now: Date): 
   if (!profile.proUntil) return true;
   return Date.parse(profile.proUntil) > now.getTime();
 }
+
+/** Entitlements enforced server-side; when paid plans are off everyone gets the free tier. */
+export function planLimits(profile: Pick<Profile, "plan" | "proUntil">, now: Date): typeof FREE_PLAN {
+  return paidPlansEnabled() && hasPro(profile, now) ? PRO_PLAN : FREE_PLAN;
+}

@@ -5,6 +5,21 @@ import { usePathname } from "next/navigation";
 import { useApp } from "./app-context";
 import { Spinner } from "./ui";
 
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center px-5">
+      <div className="panel w-full max-w-md p-6 text-center" role="alert">
+        <p className="eyebrow mb-1 text-danger">Connection problem</p>
+        <h1 className="display text-2xl text-ink">Could not open your ledger</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted">{message}</p>
+        <button type="button" className="btn btn-primary mt-5 w-full sm:w-auto" onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    </div>
+  );
+}
+
 const NAV = [
   { href: "/overview", label: "Overview", icon: "M4 13h6V4H4v9Zm10 7h6v-9h-6v9ZM4 20h6v-4H4v4Zm10-11h6V4h-6v5Z" },
   { href: "/attributes", label: "Attributes", icon: "M12 3 4 20h3l5-11 5 11h3L12 3Zm-2.2 12h4.4L12 10.5 9.8 15Z" },
@@ -26,10 +41,22 @@ function Icon({ d }: { d: string }) {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { view, loading, logout } = useApp();
+  const { view, loading, loadError, refresh, logout } = useApp();
   const pathname = usePathname();
 
-  if (loading || !view) {
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Spinner label="Opening your ledger" />
+      </div>
+    );
+  }
+
+  if (loadError && !view) {
+    return <LoadError message={loadError} onRetry={() => void refresh()} />;
+  }
+
+  if (!view) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Spinner label="Opening your ledger" />

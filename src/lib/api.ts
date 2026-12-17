@@ -3,6 +3,7 @@ import { SESSION_COOKIE, verifySessionToken } from "./auth";
 import { DomainError } from "./engine";
 import { buildView } from "./view";
 import type { ActionOutcome } from "./service";
+import { getStore } from "./service";
 
 /** Turns an action outcome into the standard API envelope carrying the fresh view. */
 export function actionJson(outcome: ActionOutcome): NextResponse {
@@ -20,10 +21,13 @@ export function errorResponse(e: unknown): NextResponse {
   return json({ ok: false, error: { code: "INTERNAL", message } }, 500);
 }
 
-export function requireUser(req: NextRequest): string {
+export async function requireUser(req: NextRequest): Promise<string> {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const userId = verifySessionToken(token);
   if (!userId) throw new DomainError("UNAUTHORIZED", "Please sign in to continue.", 401);
+  // Re-check the account record so a deleted account's old cookie stops working immediately.
+  const auth = await getStore().getAuthByUserId(userId);
+  if (!auth) throw new DomainError("UNAUTHORIZED", "Please sign in to continue.", 401);
   return userId;
 }
 

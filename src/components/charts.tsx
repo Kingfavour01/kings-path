@@ -68,7 +68,7 @@ export function LineChart({ data, height = 180, color = "#d8b061", unit = "XP" }
         return (
           <g key={t}>
             <line x1={padL} x2={width - padR} y1={y} y2={y} stroke="#2b241c" strokeWidth={1} />
-            <text x={padL - 6} y={y + 4} textAnchor="end" fontSize={11} fill="#786d5d">
+            <text x={padL - 6} y={y + 4} textAnchor="end" fontSize={11} fill="#938771">
               {Math.round(max * t)}
             </text>
           </g>
@@ -124,7 +124,7 @@ export function Heatmap({ data, timezone }: { data: { date: string; xp: number }
             const cell = cells.find((c) => c.col === col && c.row === row);
             return (
               <div
-                key={i}
+                key={cell?.date ?? `${col}-${row}`}
                 title={cell ? `${cell.date}: ${cell.xp} XP` : ""}
                 className="h-3.5 w-3.5 rounded-[3px] sm:h-4 sm:w-4"
                 style={{ background: cell ? colors[level(cell.xp)] : "transparent", outline: cell && cell.xp > 0 ? "1px solid rgba(255,255,255,0.04)" : "none" }}
@@ -136,7 +136,7 @@ export function Heatmap({ data, timezone }: { data: { date: string; xp: number }
       <div className="mt-2 flex items-center justify-between text-[11px] text-faint">
         <span>12 weeks ago</span>
         <span className="flex items-center gap-1">
-          Less {colors.map((c, i) => <span key={i} className="inline-block h-2.5 w-2.5 rounded-[2px]" style={{ background: c }} />)} More
+          Less {colors.map((c) => <span key={c} className="inline-block h-2.5 w-2.5 rounded-[2px]" style={{ background: c }} />)} More
         </span>
         <span>Today ({timezone})</span>
       </div>

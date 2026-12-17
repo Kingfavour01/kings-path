@@ -12,6 +12,7 @@ export interface StatsInput {
   rolls: Roll[];
   journal: Record<string, JournalEntry[]>;
   weeklyXpTarget: number;
+  weeklyTargetChanges?: { at: string; target: number }[];
   timezone: string;
   now: Date;
 }
@@ -83,6 +84,7 @@ export function computeStats(input: StatsInput): Stats {
   // Active days come from positive ledger entries, bucketed by the user's local date.
   const daySet = new Set<string>();
   const weekXp = new Map<string, number>();
+  const weekLastAt = new Map<string, number>();
   let seasonXp = 0;
   const seasonStart = Date.parse(SEASON.startsAt);
   const seasonEnd = Date.parse(SEASON.endsAt);
@@ -93,6 +95,8 @@ export function computeStats(input: StatsInput): Stats {
     daySet.add(day);
     const wk = localWeekKey(d, input.timezone);
     weekXp.set(wk, (weekXp.get(wk) || 0) + e.delta);
+    const prevAt = weekLastAt.get(wk);
+    if (prevAt === undefined || d.getTime() > prevAt) weekLastAt.set(wk, d.getTime());
     const t = d.getTime();
     if (t >= seasonStart && t <= seasonEnd) seasonXp += e.delta;
   }
@@ -142,7 +146,19 @@ export function computeStats(input: StatsInput): Stats {
   }
 
   const approvedActivities = input.activities.filter((a) => (a.verdict === "approved" || a.verdict === "adjusted") && a.xpAwarded > 0);
-  const weeksHitTarget = [...weekXp.values()].filter((v) => v >= input.weeklyXpTarget).length;
+  const targetChanges = [...(input.weeklyTargetChanges ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const targetForWeek = (wk: string): number => {
+    const at = weekLastAt.get(wk);
+    if (at === undefined) return input.weeklyXpTarget;
+    if (targetChanges.length === 0) return input.weeklyXpTarget;
+    let target = targetChanges[0].target;
+    for (const c of targetChanges) {
+      if (Date.parse(c.at) <= at) target = c.target;
+      else break;
+    }
+    return target;
+  };
+  const weeksHitTarget = [...weekXp.entries()].filter(([wk, v]) => v >= targetForWeek(wk)).length;
   const attrsAtLevel = (n: number) => ATTRIBUTES.filter((k) => levels[k] >= n).length;
 
   return {

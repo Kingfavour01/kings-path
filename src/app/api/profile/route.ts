@@ -5,7 +5,7 @@ import { updateProfile, type ProfilePatch } from "@/lib/engine";
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = requireUser(req);
+    const userId = await requireUser(req);
     const body = await readBody<ProfilePatch>(req);
     const outcome = await runAction(userId, actionIdFrom(req, body as Record<string, unknown>), (s, a, now) => updateProfile(s, a, now, body));
     return actionJson(outcome);

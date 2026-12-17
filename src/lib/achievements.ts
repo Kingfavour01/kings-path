@@ -111,8 +111,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { code: "research-25", name: "Deep Diver", description: "Log 25 research sessions.", tier: "rare", category: "character", metric: "researchSessions", threshold: 25, hidden: true },
 
   // Omen and special rolls (6)
-  { code: "roll-first", name: "First Draw", description: "Draw your first daily omen.", tier: "uncommon", category: "omen", metric: "specialRolls", threshold: 1, chain: "omen" },
-  { code: "roll-30", name: "Thirty Omens", description: "Draw the daily omen on 30 days.", tier: "rare", category: "omen", metric: "specialRolls", threshold: 30, chain: "omen" },
+  { code: "roll-first", name: "First Draw", description: "Roll an omen quest (Special or better) on the daily roll.", tier: "uncommon", category: "omen", metric: "specialRolls", threshold: 1, chain: "omen" },
+  { code: "roll-30", name: "Thirty Omens", description: "Roll an omen quest (Special or better) on 30 different days.", tier: "rare", category: "omen", metric: "specialRolls", threshold: 30, chain: "omen" },
   { code: "special-complete", name: "Chosen Burden", description: "Complete a special quest from the daily roll.", tier: "rare", category: "omen", metric: "specialCompleted", threshold: 1 },
   { code: "rare-roll", name: "The Rare Omen", description: "Roll Legendary or better on the daily omen.", tier: "epic", category: "omen", metric: "rareRolls", threshold: 1, hidden: true },
   { code: "mythic-complete", name: "Myth-Bearer", description: "Complete a Mythic quest.", tier: "legendary", category: "omen", metric: "mythicCompleted", threshold: 1, title: "Myth-Bearer" },

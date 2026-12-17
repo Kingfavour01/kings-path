@@ -24,7 +24,10 @@ import { deriveTitles } from "./fold";
 import { ACHIEVEMENT_BY_CODE } from "./achievements";
 import { computeQuestXp, splitXp, normalizeWeights, MAX_DURATION, MIN_DURATION, MAX_SESSIONS, SPECIAL_LABEL, SPECIAL_TIER_NAMES } from "./xp";
 import { expiryFor, isValidTimezone, localDate, periodKeyFor } from "./time";
-import { buildSpecialQuest, draftQuests, newId, reviewActivity, reviewProposal, tierForRoll, type ActivityInput, type ProposalInput, type RollTier } from "./review";
+import { buildSpecialQuest, draftQuests, newId, reviewActivity, reviewProposal, tierForRoll, adjustQuestPlan, type ActivityInput, type ProposalInput, type RollTier } from "./review";
+import { planLimits } from "./plan";
+
+export const TIMEZONE_CHANGE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 export class DomainError extends Error {
   code: string;
@@ -80,8 +83,20 @@ export function updateProfile(state: GameState, actionId: string, now: Date, raw
     patch.displayName = name;
   }
   if (raw?.timezone !== undefined) {
-    if (!isValidTimezone(String(raw.timezone))) fail("INVALID_TIMEZONE", "That timezone is not recognised.");
-    patch.timezone = raw.timezone;
+    const nextTz = String(raw.timezone);
+    if (!isValidTimezone(nextTz)) fail("INVALID_TIMEZONE", "That timezone is not recognised.");
+    if (nextTz !== state.profile.timezone) {
+      const last = state.profile.timezoneChangedAt ? Date.parse(state.profile.timezoneChangedAt) : NaN;
+      if (Number.isFinite(last)) {
+        const nextAt = last + TIMEZONE_CHANGE_COOLDOWN_MS;
+        if (now.getTime() < nextAt) {
+          const days = Math.ceil((nextAt - now.getTime()) / 86400000);
+          fail("TIMEZONE_COOLDOWN", `Timezone can only be changed once every 7 days. Try again in ${days} day${days === 1 ? "" : "s"}.`, 429);
+        }
+      }
+      patch.timezoneChangedAt = now.toISOString();
+    }
+    patch.timezone = nextTz;
   }
   if (raw?.weeklyXpTarget !== undefined) {
     const n = Number(raw.weeklyXpTarget);
@@ -106,7 +121,8 @@ export function updateProfile(state: GameState, actionId: string, now: Date, raw
   if (raw?.pinned !== undefined) {
     if (!Array.isArray(raw.pinned)) fail("INVALID_PINNED", "Pinned achievements must be a list.");
     const unique = [...new Set(raw.pinned.map(String))];
-    if (unique.length > 6) fail("INVALID_PINNED", "You can pin at most 6 achievements.");
+    const maxPinned = planLimits(state.profile, now).maxPinned;
+    if (unique.length > maxPinned) fail("INVALID_PINNED", `You can pin at most ${maxPinned} achievements on your plan.`);
     for (const code of unique) {
       if (!state.unlocked[code]) fail("PIN_LOCKED", "You can only pin achievements you have unlocked.");
     }
@@ -126,6 +142,9 @@ export function acceptQuest(state: GameState, actionId: string, now: Date, quest
   if (!q) fail("NOT_FOUND", "Quest not found.", 404);
   if (q.status !== "suggested") fail("NOT_SUGGESTED", "That quest has already been accepted or dismissed.", 409);
   const tz = state.profile.timezone;
+  const activeCount = Object.values(state.quests).filter((x) => x.status === "active").length;
+  const maxActive = planLimits(state.profile, now).maxActiveQuests;
+  if (activeCount >= maxActive) fail("QUEST_LIMIT", `You can have at most ${maxActive} active quests on your plan. Complete or dismiss one first.`, 409);
   if (q.cadence === "special") {
     const today = localDate(now, tz);
     const roll = state.rolls[today];
@@ -134,9 +153,9 @@ export function acceptQuest(state: GameState, actionId: string, now: Date, quest
   const acceptedAt = now.toISOString();
   const expiresAt = expiryFor(q.cadence, now, tz).toISOString();
   const periodKey = periodKeyFor(q.cadence, q.id, now, tz);
-  const quest: Quest = { ...q, status: "active", acceptedAt, expiresAt };
+  const quest: Quest = { ...q, status: "active", acceptedAt, timezone: tz, expiresAt };
   const result = { quest };
-  return { events: [event(now, "quest.accepted", { questId: q.id, acceptedAt, expiresAt, periodKey }, actionId, result)], result };
+  return { events: [event(now, "quest.accepted", { questId: q.id, acceptedAt, expiresAt, periodKey, timezone: tz }, actionId, result)], result };
 }
 
 export interface QuestEditInput {
@@ -153,7 +172,7 @@ export function editQuest(state: GameState, actionId: string, now: Date, questId
   if (!q) fail("NOT_FOUND", "Quest not found.", 404);
   if (q.status !== "suggested") fail("NOT_EDITABLE", "Only suggestions can be edited before you accept them.", 409);
   if (q.origin === "starter") fail("NOT_EDITABLE", "Starter quests are fixed. Propose your own version if you want a different workload.", 409);
-  const patch: QuestEditInput = {};
+  const patch: QuestEditInput & { coachNote?: string } = {};
   if (raw?.title !== undefined) {
     const t = String(raw.title).trim();
     if (t.length < 4 || t.length > 80) fail("INVALID_TITLE", "Title must be 4 to 80 characters.");
@@ -184,6 +203,26 @@ export function editQuest(state: GameState, actionId: string, now: Date, questId
     patch.attributes = normalizeWeights(attrs);
   }
   if (Object.keys(patch).length === 0) fail("EMPTY_PATCH", "Nothing to change.");
+  const candidate = { ...q, ...patch };
+  const adjusted = adjustQuestPlan({
+    cadence: candidate.cadence,
+    difficulty: candidate.difficulty,
+    durationMinutes: candidate.durationMinutes,
+    sessions: candidate.sessions,
+    description: candidate.description,
+  });
+  if (
+    adjusted.difficulty !== candidate.difficulty ||
+    adjusted.durationMinutes !== candidate.durationMinutes ||
+    adjusted.sessions !== candidate.sessions
+  ) {
+    patch.difficulty = adjusted.difficulty;
+    patch.durationMinutes = adjusted.durationMinutes;
+    patch.sessions = adjusted.sessions;
+    if (adjusted.notes.length > 0) {
+      patch.coachNote = [q.coachNote, `Adjusted on edit so the reward still matches the workload: ${adjusted.notes.join(" ")}`].filter(Boolean).join(" ");
+    }
+  }
   const quest = { ...q, ...patch };
   const result = { quest };
   return { events: [event(now, "quest.edited", { questId: q.id, patch }, actionId, result)], result };
@@ -200,10 +239,16 @@ export function dismissQuest(state: GameState, actionId: string, now: Date, ques
 export function completeQuest(state: GameState, actionId: string, now: Date, questId: string, sessionsDone?: number): EngineOutput {
   const q = state.quests[String(questId)];
   if (!q) fail("NOT_FOUND", "Quest not found.", 404);
-  const tz = state.profile.timezone;
+  const tz = q.timezone || state.profile.timezone;
   const periodKey = periodKeyFor(q.cadence, q.id, now, tz);
+  const recurringStarter = q.origin === "starter" && (q.cadence === "daily" || q.cadence === "weekly");
   if (q.status === "active") {
-    if (q.expiresAt && Date.parse(q.expiresAt) <= now.getTime()) fail("EXPIRED", "This quest has expired. Claim it inside its window.", 409);
+    if (q.expiresAt && Date.parse(q.expiresAt) <= now.getTime() && !recurringStarter) {
+      fail("EXPIRED", "This quest has expired. Claim it inside its window.", 409);
+    }
+    if (recurringStarter && q.completedPeriodKey === periodKey) {
+      fail("ALREADY_COMPLETED", q.cadence === "daily" ? "This daily quest is already done for today. It returns next local day." : "This weekly quest is already done for this week. It returns next local week.", 409);
+    }
   } else if (q.status === "completed" && (q.cadence === "daily" || q.cadence === "weekly")) {
     if (q.completedPeriodKey === periodKey) {
       fail("ALREADY_COMPLETED", q.cadence === "daily" ? "This daily quest is already done for today. It returns next local day." : "This weekly quest is already done for this week. It returns next local week.", 409);
@@ -257,8 +302,9 @@ export function draftCoachQuests(state: GameState, actionId: string, now: Date):
   const tz = state.profile.timezone;
   const today = localDate(now, tz);
   const existing = Object.values(state.quests).filter((q) => q.origin === "coach" && localDate(new Date(q.createdAt), tz) === today).length;
-  if (existing >= 2) fail("DRAFT_LIMIT", "The Coach has already drafted two quests for you today. Accept, edit or dismiss them first.", 429);
-  const quests = draftQuests(state, now);
+  const maxDrafts = planLimits(state.profile, now).coachDraftsPerDay;
+  if (existing >= maxDrafts) fail("DRAFT_LIMIT", `The Coach has already drafted ${maxDrafts} quests for you today. Accept, edit or dismiss them first.`, 429);
+  const quests = draftQuests(state, now, maxDrafts - existing);
   if (quests.length === 0) fail("NO_DRAFTS", "No new drafts available right now.", 409);
   const events: NewEvent[] = quests.map((quest, i) => event(now, "quest.suggested", { quest }, i === 0 ? actionId : undefined, i === 0 ? { quests } : undefined));
   if (quests.length > 1) events[0].result = { quests };

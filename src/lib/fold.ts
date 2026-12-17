@@ -86,6 +86,7 @@ function refreshDerived(state: GameState, now: Date): void {
     rolls: Object.values(state.rolls),
     journal: state.journal,
     weeklyXpTarget: state.profile.weeklyXpTarget,
+    weeklyTargetChanges: state.profile.weeklyTargetChanges ?? [],
     timezone: state.profile.timezone,
     now,
   });
@@ -97,7 +98,15 @@ function applyEvent(state: GameState, ev: DomainEvent): boolean {
       const p = ev.patch;
       if (typeof p.displayName === "string") state.profile.displayName = p.displayName;
       if (typeof p.timezone === "string") state.profile.timezone = p.timezone;
-      if (typeof p.weeklyXpTarget === "number") state.profile.weeklyXpTarget = p.weeklyXpTarget;
+      if (typeof p.timezoneChangedAt === "string") state.profile.timezoneChangedAt = p.timezoneChangedAt;
+      if (typeof p.weeklyXpTarget === "number") {
+        if (p.weeklyXpTarget !== state.profile.weeklyXpTarget) {
+          const changes = state.profile.weeklyTargetChanges ?? (state.profile.weeklyTargetChanges = []);
+          if (changes.length === 0) changes.push({ at: state.profile.createdAt, target: state.profile.weeklyXpTarget });
+          changes.push({ at: ev.at, target: p.weeklyXpTarget });
+        }
+        state.profile.weeklyXpTarget = p.weeklyXpTarget;
+      }
       if (typeof p.soundEnabled === "boolean") state.profile.soundEnabled = p.soundEnabled;
       if (p.animationIntensity) state.profile.animationIntensity = p.animationIntensity;
       if (p.equippedTitle !== undefined) state.profile.equippedTitle = p.equippedTitle;
@@ -117,6 +126,7 @@ function applyEvent(state: GameState, ev: DomainEvent): boolean {
         q.status = "active";
         q.acceptedAt = ev.acceptedAt;
         q.expiresAt = ev.expiresAt;
+        if (typeof ev.timezone === "string") q.timezone = ev.timezone;
       }
       return false;
     }
@@ -130,6 +140,7 @@ function applyEvent(state: GameState, ev: DomainEvent): boolean {
         if (patch.difficulty) q.difficulty = patch.difficulty;
         if (typeof patch.sessions === "number") q.sessions = patch.sessions;
         if (Array.isArray(patch.attributes)) q.attributes = normalizeWeights(patch.attributes);
+        if (typeof patch.coachNote === "string") q.coachNote = patch.coachNote;
       }
       return false;
     }
@@ -148,15 +159,18 @@ function applyEvent(state: GameState, ev: DomainEvent): boolean {
         q.completedPeriodKey = ev.periodKey;
         q.xpAwarded = ev.xpAwarded;
         q.split = ev.split;
+        state.ledger.push(...ev.entries);
+        return true;
       }
-      state.ledger.push(...ev.entries);
-      return true;
+      return false;
     }
     case "quest.proposed": {
       state.proposals.push(ev.proposal);
       return false;
     }
     case "activity.reviewed": {
+      const aid = ev.activity.actionId;
+      if (state.activities.some((a) => a.id === ev.activity.id || (aid && a.actionId === aid))) return false;
       state.activities.push(ev.activity);
       state.ledger.push(...ev.entries);
       return ev.entries.length > 0;
@@ -167,10 +181,12 @@ function applyEvent(state: GameState, ev: DomainEvent): boolean {
     }
     case "research.link_added": {
       const inv = state.investigations.find((i) => i.id === ev.investigationId);
-      if (inv && inv.externalLinks.length < 20) inv.externalLinks.push(ev.link);
+      if (inv && inv.externalLinks.length < 20 && !inv.externalLinks.some((l) => l.id === ev.link.id)) inv.externalLinks.push(ev.link);
       return false;
     }
     case "research.session": {
+      const sid = ev.session.actionId;
+      if (state.sessions.some((s) => s.id === ev.session.id || (sid && s.actionId === sid))) return false;
       state.sessions.push(ev.session);
       const inv = state.investigations.find((i) => i.id === ev.session.investigationId);
       if (inv && inv.status === "open") inv.status = "active";
@@ -182,11 +198,13 @@ function applyEvent(state: GameState, ev: DomainEvent): boolean {
       if (inv && inv.status !== "concluded") {
         inv.status = "concluded";
         inv.concludedAt = ev.concludedAt;
+        state.ledger.push(...ev.entries);
+        return ev.entries.length > 0;
       }
-      state.ledger.push(...ev.entries);
-      return ev.entries.length > 0;
+      return false;
     }
     case "roll.drawn": {
+      if (state.rolls[ev.roll.localDate]) return false;
       state.rolls[ev.roll.localDate] = ev.roll;
       if (ev.quest && !state.quests[ev.quest.id]) {
         state.quests[ev.quest.id] = { ...ev.quest, attributes: normalizeWeights(ev.quest.attributes) };
@@ -196,14 +214,16 @@ function applyEvent(state: GameState, ev: DomainEvent): boolean {
     }
     case "achievement.journaled": {
       const list = state.journal[ev.code] || (state.journal[ev.code] = []);
-      list.push({ note: ev.note, at: ev.at });
+      if (!list.some((j) => j.at === ev.at && j.note === ev.note)) list.push({ note: ev.note, at: ev.at });
       return true;
     }
     case "coach.chat": {
+      if (state.coach.some((m) => m.id === ev.userMessage.id)) return false;
       state.coach.push(ev.userMessage, ev.reply);
       return false;
     }
     case "ledger.reversal": {
+      if (state.ledger.some((e) => e.kind === "reversal" && e.refId === ev.entry.refId)) return false;
       state.ledger.push(ev.entry);
       return false;
     }

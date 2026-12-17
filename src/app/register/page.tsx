@@ -10,6 +10,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [timezone, setTimezone] = useState("UTC");
+  const [notice, setNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,6 +33,10 @@ export default function RegisterPage() {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
         setError(data?.error?.message ?? "Could not create the account. Please try again.");
+        return;
+      }
+      if (data.created === false) {
+        setNotice(true);
         return;
       }
       router.replace("/overview");
@@ -78,6 +83,11 @@ export default function RegisterPage() {
               <input id="reg-tz" className="input" value={timezone} onChange={(e) => setTimezone(e.target.value)} required />
               <p className="mt-1 text-[11px] text-faint">Detected automatically. It sets when your local day and week roll over.</p>
             </div>
+            {notice && (
+              <p className="rounded-lg border border-line bg-black/30 px-3 py-2 text-sm text-muted" role="status">
+                If that email is available, your account is ready. If you already have one, sign in with your existing password.
+              </p>
+            )}
             {error && <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-[#f0a09b]" role="alert">{error}</p>}
             <button type="submit" className="btn btn-primary w-full !py-3" disabled={busy}>
               {busy ? "Opening the ledger..." : "Create account"}

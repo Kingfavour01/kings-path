@@ -6,7 +6,7 @@ import { DomainError } from "@/lib/engine";
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = requireUser(req);
+    const userId = await requireUser(req);
     const body = await readBody<{ email?: string; password?: string; confirm?: string }>(req);
     if (String(body.confirm ?? "").trim().toUpperCase() !== "DELETE") {
       throw new DomainError("CONFIRM_REQUIRED", 'Type DELETE to confirm you want the account removed.');

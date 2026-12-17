@@ -81,7 +81,7 @@ export default function SettingsPage() {
                   Detect
                 </button>
               </div>
-              <p className="mt-1 text-[11px] text-faint">Daily and weekly quest resets and the daily omen use this timezone.</p>
+              <p className="mt-1 text-[11px] text-faint">Daily and weekly quest resets and the daily omen use this timezone. It can be changed once every 7 days.</p>
             </div>
             <div>
               <label className="label" htmlFor="st-target">Weekly XP target (50 to 5000)</label>

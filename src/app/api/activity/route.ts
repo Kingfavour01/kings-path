@@ -6,7 +6,7 @@ import type { ActivityInput } from "@/lib/review";
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = requireUser(req);
+    const userId = await requireUser(req);
     const body = await readBody<ActivityInput>(req);
     const outcome = await runAction(userId, actionIdFrom(req, body as unknown as Record<string, unknown>), (s, a, now) => logActivity(s, a, now, body));
     return actionJson(outcome);

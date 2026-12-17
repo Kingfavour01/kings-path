@@ -81,8 +81,9 @@ check((await A.post("/api/quests/complete", { questId: "x" })).status === 401, "
 
 // Registration starts honest.
 let r = await A.post("/api/auth/register", { email: emailA, password: PASSWORD, displayName: "Smoke King", timezone: "Africa/Lagos" });
-check(r.status === 200 && r.data.ok, "register A");
-check((await A.post("/api/auth/register", { email: emailA, password: PASSWORD, displayName: "Dup", timezone: "UTC" })).status === 409, "duplicate email refused");
+check(r.status === 200 && r.data.ok && r.data.created === true, "register A");
+const dup = await A.post("/api/auth/register", { email: emailA, password: PASSWORD, displayName: "Dup", timezone: "UTC" });
+check(dup.status === 200 && dup.data.ok && dup.data.created === false, "duplicate email gets a neutral response, not an account");
 r = await A.get("/api/state");
 let view = r.data.view;
 check(view.totalXp === 0 && view.level.level === 1, "new account starts Level 1, 0 XP");
@@ -103,11 +104,20 @@ r = await A.post("/api/quests/complete", { questId: "starter-cold-open" });
 check(r.status === 409 && r.data.error.code === "ALREADY_COMPLETED", "daily quest refused again on the same local day");
 r = await A.post("/api/quests/complete", { questId: "starter-iron-body" });
 check(r.status === 409 && r.data.error.code === "NOT_ACCEPTED", "cannot complete a suggested quest");
+r = await A.post("/api/quests/accept", { questId: "starter-iron-body" });
+check(r.status === 200, "second starter quest accepted");
+const [raceA, raceB] = await Promise.all([
+  A.post("/api/quests/complete", { questId: "starter-iron-body" }, `smoke-race-a-${stamp}`),
+  A.post("/api/quests/complete", { questId: "starter-iron-body" }, `smoke-race-b-${stamp}`),
+]);
+check([raceA.status, raceB.status].sort().join(",") === "200,409", `concurrent completes: one paid, one refused (${raceA.status}/${raceB.status})`);
+r = await A.get("/api/state");
+check(r.data.view.totalXp === 40, "concurrent completes added XP exactly once");
 
 // Activities: approved, duplicate, rest, risky.
 r = await A.post("/api/activity", { description: "Completed a 45 minute gym session with squats and presses", category: "training", durationMinutes: 45, effort: 3 });
 check(r.status === 200 && r.data.result.verdict === "approved" && r.data.result.xpAwarded === 30, "Coach approves detailed training log (+30)");
-check(r.data.view.xp.STR === 24 && r.data.view.xp.CONF === 18, "activity XP divided 80/20 without multiplying");
+check(r.data.view.xp.STR === 52 && r.data.view.xp.CONF === 18, "activity XP divided 80/20 without multiplying (24 STR, 6 CONF)");
 r = await A.post("/api/activity", { description: "Completed a 45 minute gym session with squats and presses", category: "training", durationMinutes: 45, effort: 3 });
 check(r.status === 200 && r.data.result.verdict === "rejected", "duplicate activity rejected");
 const xpAfterDup = r.data.view.totalXp;
@@ -170,6 +180,10 @@ check(/deterministic/.test(r.data.result.provider), `provider is ${r.data.result
 r = await A.post("/api/profile", { weeklyXpTarget: 450, soundEnabled: false, animationIntensity: "full" });
 check(r.status === 200 && r.data.view.profile.weeklyXpTarget === 450 && r.data.view.profile.animationIntensity === "full", "settings saved");
 check((await A.post("/api/profile", { weeklyXpTarget: 999999 })).status === 400, "invalid weekly target refused");
+r = await A.post("/api/profile", { timezone: "Europe/London" });
+check(r.status === 200 && r.data.view.profile.timezone === "Europe/London", "timezone can change once");
+r = await A.post("/api/profile", { timezone: "UTC" });
+check(r.status === 429 && r.data.error.code === "TIMEZONE_COOLDOWN", "timezone hopping is locked for 7 days");
 r = await A.post("/api/achievements/journal", { code: "first-quest", note: "First honest mark." });
 check(r.status === 200 && r.data.view.journal["first-quest"].length === 1, "achievement journal note saved");
 r = await A.post("/api/profile", { equippedTitle: "The One Who Began", pinned: ["first-quest", "proposals-1"] });
@@ -200,11 +214,16 @@ r = await A.get("/api/state");
 check(r.data.view.totalXp === beforeChat && r.data.view.profile.weeklyXpTarget === 450, "data persists across login");
 
 // Account deletion (A) wipes everything.
+const oldCookie = A.cookie;
 check((await A.post("/api/account/delete", { email: emailA, password: PASSWORD, confirm: "NOPE" })).status === 400, "delete requires DELETE confirmation");
 check((await A.post("/api/account/delete", { email: emailA, password: "WrongPass1", confirm: "DELETE" })).status === 401, "delete requires the right password");
 r = await A.post("/api/account/delete", { email: emailA, password: PASSWORD, confirm: "DELETE" });
 check(r.status === 200 && r.data.deleted === true, "account deleted");
 check((await A.get("/api/state")).status === 401, "deleted account session is invalid");
+const ghost = new Client();
+ghost.cookie = oldCookie;
+check((await ghost.get("/api/state")).status === 401, "old session cookie stops working after account deletion");
+check((await ghost.get("/api/auth/me")).data.user === null, "old session cookie is not reported as a user");
 check((await A.post("/api/auth/login", { email: emailA, password: PASSWORD })).status === 401, "deleted account cannot log in");
 // Clean up B as well.
 await B.post("/api/account/delete", { email: emailB, password: PASSWORD, confirm: "DELETE" });

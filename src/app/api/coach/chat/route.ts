@@ -8,7 +8,7 @@ export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = requireUser(req);
+    const userId = await requireUser(req);
     const body = await readBody<{ message?: string }>(req);
     const rawMessage = String(body.message ?? "");
     const outcome = await runAction(userId, actionIdFrom(req, body), async (s, a, now) => {
