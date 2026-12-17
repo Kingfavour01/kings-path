@@ -71,7 +71,7 @@ export default function ResearchPage() {
         sub="Ask a real question, log focused sittings that earn capped KNO XP, keep your references, and conclude when you have an answer. This workspace is yours alone."
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
           { label: "Sessions logged", value: stats.researchSessions },
           { label: "Minutes of thought", value: stats.researchMinutes },

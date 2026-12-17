@@ -72,7 +72,7 @@ export default function CoachPage() {
         </div>
 
         <div className="border-t border-line bg-black/25 p-3 sm:p-4">
-          <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto pb-1">
+          <div className="no-scrollbar mb-3 flex flex-wrap gap-2 pb-1 sm:flex-nowrap sm:overflow-x-auto">
             {QUICK.map((q) => (
               <button key={q} type="button" className="chip shrink-0 !py-1.5 hover:border-ember/50 hover:text-ink" onClick={() => void send(q)} disabled={busy || sending}>
                 {q}
