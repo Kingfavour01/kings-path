@@ -11,7 +11,8 @@ export default function SettingsPage() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [timezone, setTimezone] = useState("UTC");
-  const [weeklyXpTarget, setWeeklyXpTarget] = useState(300);
+  // Kept as a string while typing so clearing the field never snaps it to 0; parsed on save.
+  const [weeklyXpTarget, setWeeklyXpTarget] = useState("300");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [animationIntensity, setAnimationIntensity] = useState("subtle");
   const [saving, setSaving] = useState(false);
@@ -22,7 +23,7 @@ export default function SettingsPage() {
     if (!view) return;
     setDisplayName(view.profile.displayName);
     setTimezone(view.profile.timezone);
-    setWeeklyXpTarget(view.profile.weeklyXpTarget);
+    setWeeklyXpTarget(String(view.profile.weeklyXpTarget));
     setSoundEnabled(view.profile.soundEnabled);
     setAnimationIntensity(view.profile.animationIntensity);
   }, [view]);
@@ -33,7 +34,7 @@ export default function SettingsPage() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    const res = await act("/api/profile", { displayName, timezone, weeklyXpTarget, soundEnabled, animationIntensity });
+    const res = await act("/api/profile", { displayName, timezone, weeklyXpTarget: Number(weeklyXpTarget || 0), soundEnabled, animationIntensity });
     setSaving(false);
     if (res.ok) notify("Settings saved.", "ok");
   }
@@ -81,11 +82,11 @@ export default function SettingsPage() {
                   Detect
                 </button>
               </div>
-              <p className="mt-1 text-[11px] text-faint">Daily and weekly quest resets and the daily omen use this timezone. It can be changed once every 7 days.</p>
+              <p className="mt-1 text-xs text-faint">Daily and weekly quest resets and the daily omen use this timezone. It can be changed once every 7 days.</p>
             </div>
             <div>
               <label className="label" htmlFor="st-target">Weekly XP target (50 to 5000)</label>
-              <input id="st-target" type="number" min={50} max={5000} step={10} className="input" value={weeklyXpTarget} onChange={(e) => setWeeklyXpTarget(Number(e.target.value))} />
+              <input id="st-target" type="number" min={50} max={5000} step={10} inputMode="numeric" required className="input" value={weeklyXpTarget} onChange={(e) => setWeeklyXpTarget(e.target.value)} />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -107,7 +108,7 @@ export default function SettingsPage() {
               </div>
             </div>
             <button type="submit" className="btn btn-primary" disabled={busy || saving}>
-              {saving ? "Saving..." : "Save settings"}
+              {saving ? "Saving…" : "Save settings"}
             </button>
           </form>
         </section>
@@ -184,7 +185,7 @@ export default function SettingsPage() {
             <input id="del-confirm" className="input" value={del.confirm} onChange={(e) => setDel({ ...del, confirm: e.target.value })} placeholder="DELETE" required />
           </div>
           <button type="submit" className="btn btn-danger" disabled={deleting || busy || del.confirm.trim().toUpperCase() !== "DELETE"}>
-            {deleting ? "Deleting..." : "Delete account permanently"}
+            {deleting ? "Deleting…" : "Delete account permanently"}
           </button>
         </form>
       </section>

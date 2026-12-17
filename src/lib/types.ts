@@ -197,7 +197,8 @@ export type DomainEvent = EventBase &
         split: XpShare[];
         entries: LedgerEntry[];
       }
-    | { type: "quest.proposed"; proposal: ProposalRecord }
+    | { type: "quest.proposed"; proposal: ProposalRecord; suggestedQuests?: Quest[] }
+    | { type: "quests.drafted"; quests: Quest[] }
     | { type: "activity.reviewed"; activity: Activity; entries: LedgerEntry[] }
     | { type: "research.created"; investigation: Investigation }
     | { type: "research.link_added"; investigationId: string; link: ExternalLink }

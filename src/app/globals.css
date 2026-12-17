@@ -56,8 +56,8 @@ body {
   }
   .eyebrow {
     text-transform: uppercase;
-    letter-spacing: 0.18em;
-    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    font-size: 0.75rem;
     font-weight: 600;
     color: #a79b87;
   }
@@ -91,9 +91,29 @@ body {
   .btn:focus-visible,
   .input:focus-visible,
   .chip:focus-visible,
-  a:focus-visible {
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
     outline: 2px solid #e8873a;
     outline-offset: 2px;
+  }
+  .skip-link {
+    position: fixed;
+    left: 1rem;
+    top: -5rem;
+    z-index: 200;
+    border-radius: 0.7rem;
+    border: 1px solid #f3b273;
+    background: #1b1815;
+    color: #f4ecdc;
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.8);
+  }
+  .skip-link:focus {
+    top: 1rem;
   }
   .btn-primary {
     background: linear-gradient(180deg, #f09a4e, #d87428);
@@ -170,8 +190,8 @@ body {
     gap: 0.3rem;
     border-radius: 999px;
     border: 1px solid #3a3024;
-    padding: 0.18rem 0.6rem;
-    font-size: 0.72rem;
+    padding: 0.2rem 0.6rem;
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.03em;
     color: #d6c9b4;
@@ -304,22 +324,35 @@ body {
   }
 }
 
-/* Touch targets: at least 44px on phones and tablets */
+/* Touch targets: at least 44px for controls on phones and tablets.
+   Passive chips are labels, not controls, so they keep their compact size;
+   interactive filter chips are <button class="chip"> and are covered by `button`. */
 @media (pointer: coarse) {
   .btn,
   .btn-sm,
-  .chip,
   .nav-link,
   button,
-  .input {
+  .input,
+  select,
+  input[type="range"],
+  summary {
     min-height: 44px;
   }
-  .chip {
-    padding-left: 0.85rem;
-    padding-right: 0.85rem;
+  summary {
+    display: flex;
+    align-items: center;
   }
   .input {
     font-size: 16px;
+  }
+  footer a,
+  footer button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
   }
 }
 

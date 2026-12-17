@@ -17,7 +17,8 @@ const CATEGORIES: { value: string; label: string; hint: string }[] = [
 
 export default function ActivityPage() {
   const { view, act, busy, notify, chime } = useApp();
-  const [form, setForm] = useState({ description: "", category: "training", durationMinutes: 30, effort: 3 });
+  // Minutes stay a string while typing so clearing the field never snaps it to 0; the number is parsed on submit.
+  const [form, setForm] = useState({ description: "", category: "training", durationMinutes: "30", effort: 3 });
   const [last, setLast] = useState<Activity | null>(null);
   const [pending, setPending] = useState(false);
   if (!view) return null;
@@ -27,7 +28,7 @@ export default function ActivityPage() {
     e.preventDefault();
     if (pending) return;
     setPending(true);
-    const res = await act("/api/activity", form);
+    const res = await act("/api/activity", { ...form, durationMinutes: Number(form.durationMinutes || 0) });
     setPending(false);
     if (res.ok && res.result?.activity) {
       const a = res.result.activity as Activity;
@@ -35,10 +36,10 @@ export default function ActivityPage() {
       if (a.xpAwarded > 0) {
         notify(`Coach verdict: ${a.verdict} · +${a.xpAwarded} XP`, "ok");
         chime("xp");
-        setForm({ description: "", category: form.category, durationMinutes: 30, effort: 3 });
+        setForm({ description: "", category: form.category, durationMinutes: "30", effort: 3 });
       } else if (a.verdict === "approved") {
         notify("Logged. Rest and setbacks are not punished and earn no XP.", "info");
-        setForm({ description: "", category: form.category, durationMinutes: 30, effort: 3 });
+        setForm({ description: "", category: form.category, durationMinutes: "30", effort: 3 });
       } else {
         chime("deny");
       }
@@ -75,7 +76,7 @@ export default function ActivityPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="label" htmlFor="ac-dur">Minutes (5 to 480)</label>
-                <input id="ac-dur" type="number" min={5} max={480} className="input" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })} />
+                <input id="ac-dur" type="number" min={5} max={480} inputMode="numeric" required className="input" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} />
               </div>
               <div>
                 <label className="label" htmlFor="ac-eff">Effort · {form.effort}/5</label>
@@ -83,9 +84,9 @@ export default function ActivityPage() {
               </div>
             </div>
             <button type="submit" className="btn btn-primary w-full" disabled={busy}>
-              {pending ? "Coach is reviewing..." : "Send to Coach"}
+              {pending ? "Coach is reviewing…" : "Send to Coach"}
             </button>
-            <p className="text-[11px] leading-relaxed text-faint">XP shown here is computed on the server from the Coach&apos;s rubric: category base × duration band × effort, capped at 80 XP per log. Splits across attributes always add up to the same award.</p>
+            <p className="text-xs leading-relaxed text-faint">XP shown here is computed on the server from the Coach&apos;s rubric: category base × duration band × effort, capped at 80 XP per log. Splits across attributes always add up to the same award.</p>
           </form>
 
           {last && (
@@ -125,7 +126,7 @@ export default function ActivityPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <VerdictChip verdict={a.verdict} />
                         <span className="chip">{a.category}</span>
-                        <span className="text-[11px] text-faint">{fmtDate(a.at, profile.timezone, true)} · {a.durationMinutes} min · effort {a.effort}/5</span>
+                        <span className="text-xs text-faint">{fmtDate(a.at, profile.timezone, true)} · {a.durationMinutes} min · effort {a.effort}/5</span>
                       </div>
                       <p className="mt-2 text-sm leading-relaxed text-ink">{a.description}</p>
                       <p className="mt-1.5 text-xs leading-relaxed text-muted"><span className="font-semibold text-gold">Coach:</span> {a.coachNote}</p>

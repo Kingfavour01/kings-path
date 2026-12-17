@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import "./globals.css";
 import { ServiceWorker } from "@/components/service-worker";
 
@@ -18,7 +19,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Reading request headers makes every page render per request, which is what
+  // lets Next.js stamp the fresh CSP nonce from src/proxy.ts onto its scripts.
+  // Without this the pages would be prerendered without a nonce and blocked.
+  await headers();
   return (
     <html lang="en" data-anim="subtle">
       <body>

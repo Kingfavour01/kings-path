@@ -15,7 +15,8 @@ export default function ResearchPage() {
   const { view, act, busy, notify, chime } = useApp();
   const [pending, setPending] = useState<string | null>(null);
   const [newInv, setNewInv] = useState({ title: "", question: "" });
-  const [sessForm, setSessForm] = useState<Record<string, { minutes: number; notes: string }>>({});
+  // Minutes stay a string while typing so clearing the field never snaps it to 0; the number is parsed when logging.
+  const [sessForm, setSessForm] = useState<Record<string, { minutes: string; notes: string }>>({});
   const [linkForm, setLinkForm] = useState<Record<string, { url: string; label: string }>>({});
   if (!view) return null;
   const { stats, profile } = view;
@@ -38,12 +39,12 @@ export default function ResearchPage() {
   }
 
   function logSession(invId: string) {
-    const f = sessForm[invId] ?? { minutes: 30, notes: "" };
-    void run(`session-${invId}`, "/api/research/sessions", { investigationId: invId, minutes: f.minutes, notes: f.notes }, (r) => {
+    const f = sessForm[invId] ?? { minutes: "30", notes: "" };
+    void run(`session-${invId}`, "/api/research/sessions", { investigationId: invId, minutes: Number(f.minutes || 0), notes: f.notes }, (r) => {
       const xp = Number(r.xpAwarded ?? 0);
       notify(xp > 0 ? `+${xp} KNO XP · research session logged` : "Session logged. Today's research XP cap (120) is already reached.", xp > 0 ? "ok" : "info");
       if (xp > 0) chime("xp");
-      setSessForm((m) => ({ ...m, [invId]: { minutes: 30, notes: "" } }));
+      setSessForm((m) => ({ ...m, [invId]: { minutes: "30", notes: "" } }));
     });
   }
 
@@ -97,7 +98,7 @@ export default function ResearchPage() {
             <input id="inv-q" className="input" value={newInv.question} onChange={(e) => setNewInv({ ...newInv, question: e.target.value })} placeholder="What exactly are you trying to find out?" maxLength={500} required />
           </div>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {pending === "create-inv" ? "Opening..." : "Open investigation"}
+            {pending === "create-inv" ? "Opening…" : "Open investigation"}
           </button>
         </form>
         <p className="mt-2 text-xs text-faint">Sessions award up to 60 KNO XP (one point per three focused minutes), capped at 120 XP per local day. Concluding with at least one session awards a one-time 25 XP bonus.</p>
@@ -110,7 +111,7 @@ export default function ResearchPage() {
           {view.investigations.map((inv) => {
             const closed = inv.status === "concluded" || inv.status === "abandoned";
             const sessions = view.sessions.filter((s) => s.investigationId === inv.id);
-            const sf = sessForm[inv.id] ?? { minutes: 30, notes: "" };
+            const sf = sessForm[inv.id] ?? { minutes: "30", notes: "" };
             const lf = linkForm[inv.id] ?? { url: "", label: "" };
             return (
               <article key={inv.id} className="panel p-5">
@@ -118,19 +119,19 @@ export default function ResearchPage() {
                   <div className="min-w-0">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
                       <span className={`chip ${STATUS_STYLE[inv.status] ?? ""}`}>{inv.status}</span>
-                      <span className="text-[11px] text-faint">Opened {fmtDate(inv.createdAt, profile.timezone)}</span>
-                      {inv.concludedAt && <span className="text-[11px] text-faint">· Concluded {fmtDate(inv.concludedAt, profile.timezone)}</span>}
+                      <span className="text-xs text-faint">Opened {fmtDate(inv.createdAt, profile.timezone)}</span>
+                      {inv.concludedAt && <span className="text-xs text-faint">· Concluded {fmtDate(inv.concludedAt, profile.timezone)}</span>}
                     </div>
                     <h3 className="display text-2xl leading-tight text-ink">{inv.title}</h3>
                     <p className="mt-1 text-sm leading-relaxed text-muted">{inv.question}</p>
                   </div>
                   <div className="flex shrink-0 gap-2 text-right">
                     <div className="panel-quiet px-3 py-2">
-                      <p className="text-[11px] text-faint">Sittings</p>
+                      <p className="text-xs text-faint">Sittings</p>
                       <p className="display text-xl text-ink">{sessions.length}</p>
                     </div>
                     <div className="panel-quiet px-3 py-2">
-                      <p className="text-[11px] text-faint">Minutes</p>
+                      <p className="text-xs text-faint">Minutes</p>
                       <p className="display text-xl text-ink">{sessions.reduce((s, x) => s + x.minutes, 0)}</p>
                     </div>
                   </div>
@@ -156,10 +157,10 @@ export default function ResearchPage() {
                     )}
                     {!closed && (
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                        <input type="number" min={10} max={180} className="input !w-24" value={sf.minutes} onChange={(e) => setSessForm((m) => ({ ...m, [inv.id]: { ...sf, minutes: Number(e.target.value) } }))} aria-label="Session minutes" />
+                        <input type="number" min={10} max={180} inputMode="numeric" required className="input !w-24" value={sf.minutes} onChange={(e) => setSessForm((m) => ({ ...m, [inv.id]: { ...sf, minutes: e.target.value } }))} aria-label="Session minutes" />
                         <input className="input flex-1" value={sf.notes} onChange={(e) => setSessForm((m) => ({ ...m, [inv.id]: { ...sf, notes: e.target.value } }))} placeholder="What did you read or find out?" maxLength={1000} aria-label="Session notes" />
                         <button type="button" className="btn btn-primary btn-sm" onClick={() => logSession(inv.id)} disabled={busy}>
-                          {pending === `session-${inv.id}` ? "Saving..." : "Log sitting"}
+                          {pending === `session-${inv.id}` ? "Saving…" : "Log sitting"}
                         </button>
                       </div>
                     )}
@@ -176,25 +177,27 @@ export default function ResearchPage() {
                             <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-ember hover:underline">
                               {l.label}
                             </a>
-                            <p className="truncate text-[11px] text-faint">{l.url}</p>
+                            <p className="truncate text-xs text-faint">{l.url}</p>
                           </li>
                         ))}
                       </ul>
                     )}
                     {!closed && (
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                        <input className="input flex-[2]" type="url" value={lf.url} onChange={(e) => setLinkForm((m) => ({ ...m, [inv.id]: { ...lf, url: e.target.value } }))} placeholder="https://..." aria-label="Reference URL" />
+                        <input className="input flex-[2]" type="url" value={lf.url} onChange={(e) => setLinkForm((m) => ({ ...m, [inv.id]: { ...lf, url: e.target.value } }))} placeholder="https://example.com/article" aria-label="Reference URL" />
                         <input className="input flex-1" value={lf.label} onChange={(e) => setLinkForm((m) => ({ ...m, [inv.id]: { ...lf, label: e.target.value } }))} placeholder="Label" maxLength={100} aria-label="Reference label" />
                         <button type="button" className="btn btn-sm" onClick={() => addLink(inv.id)} disabled={busy || !lf.url}>
-                          {pending === `link-${inv.id}` ? "Saving..." : "Add link"}
+                          {pending === `link-${inv.id}` ? "Saving…" : "Add link"}
                         </button>
                       </div>
                     )}
                     {!closed && (
                       <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-black/20 p-3">
-                        <p className="text-xs leading-relaxed text-faint">Found your answer? Conclude to seal it and earn a one-time +25 KNO XP.</p>
-                        <button type="button" className="btn btn-primary btn-sm shrink-0" onClick={() => conclude(inv.id)} disabled={busy || sessions.length === 0} title={sessions.length === 0 ? "Log at least one session first" : undefined}>
-                          {pending === `conclude-${inv.id}` ? "Sealing..." : "Conclude"}
+                        <p id={`conclude-hint-${inv.id}`} className="text-xs leading-relaxed text-faint">
+                          {sessions.length === 0 ? "Log at least one sitting to unlock concluding. Concluding then seals the investigation and earns a one-time +25 KNO XP." : "Found your answer? Conclude to seal it and earn a one-time +25 KNO XP."}
+                        </p>
+                        <button type="button" className="btn btn-primary btn-sm shrink-0" onClick={() => conclude(inv.id)} disabled={busy || sessions.length === 0} aria-describedby={`conclude-hint-${inv.id}`}>
+                          {pending === `conclude-${inv.id}` ? "Sealing…" : "Conclude"}
                         </button>
                       </div>
                     )}

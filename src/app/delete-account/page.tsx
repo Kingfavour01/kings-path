@@ -76,9 +76,9 @@ export default function DeleteAccountPage() {
               </p>
             )}
             <button type="submit" className="btn btn-danger w-full" disabled={state.busy || confirm.trim().toUpperCase() !== "DELETE"}>
-              {state.busy ? "Deleting..." : "Delete account permanently"}
+              {state.busy ? "Deleting…" : "Delete account permanently"}
             </button>
-            <p className="text-[11px] leading-relaxed text-faint">You must be signed in on this browser for deletion to run. If you are not signed in, sign in first and return here.</p>
+            <p className="text-xs leading-relaxed text-faint">You must be signed in on this browser for deletion to run. If you are not signed in, sign in first and return here.</p>
           </form>
         )}
       </main>

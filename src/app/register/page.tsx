@@ -81,7 +81,7 @@ export default function RegisterPage() {
             <div>
               <label className="label" htmlFor="reg-tz">Timezone</label>
               <input id="reg-tz" className="input" value={timezone} onChange={(e) => setTimezone(e.target.value)} required />
-              <p className="mt-1 text-[11px] text-faint">Detected automatically. It sets when your local day and week roll over.</p>
+              <p className="mt-1 text-xs text-faint">Detected automatically. It sets when your local day and week roll over.</p>
             </div>
             {notice && (
               <p className="rounded-lg border border-line bg-black/30 px-3 py-2 text-sm text-muted" role="status">
@@ -90,7 +90,7 @@ export default function RegisterPage() {
             )}
             {error && <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-[#f0a09b]" role="alert">{error}</p>}
             <button type="submit" className="btn btn-primary w-full !py-3" disabled={busy}>
-              {busy ? "Opening the ledger..." : "Create account"}
+              {busy ? "Opening the ledger…" : "Create account"}
             </button>
           </div>
           <p className="mt-5 text-center text-sm text-muted">

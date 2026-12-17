@@ -48,6 +48,12 @@ export function passwordProblem(password: string): string | null {
   return null;
 }
 
+/** True when a stored hash uses weaker parameters than the current standard. */
+export function needsRehash(params?: ScryptParams): boolean {
+  if (!params) return true;
+  return params.N < SCRYPT_CURRENT.N || params.r < SCRYPT_CURRENT.r || params.p < SCRYPT_CURRENT.p;
+}
+
 export async function hashPassword(
   password: string,
   salt = randomBytes(16).toString("hex"),

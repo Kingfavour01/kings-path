@@ -92,6 +92,12 @@ function refreshDerived(state: GameState, now: Date): void {
   });
 }
 
+function addSuggestedQuest(state: GameState, quest: Quest): void {
+  if (state.quests[quest.id]) return;
+  state.quests[quest.id] = { ...quest, attributes: normalizeWeights(quest.attributes) };
+  state.questOrder.push(quest.id);
+}
+
 function applyEvent(state: GameState, ev: DomainEvent): boolean {
   switch (ev.type) {
     case "profile.updated": {
@@ -114,10 +120,7 @@ function applyEvent(state: GameState, ev: DomainEvent): boolean {
       return false;
     }
     case "quest.suggested": {
-      if (!state.quests[ev.quest.id]) {
-        state.quests[ev.quest.id] = { ...ev.quest, attributes: normalizeWeights(ev.quest.attributes) };
-        state.questOrder.push(ev.quest.id);
-      }
+      addSuggestedQuest(state, ev.quest);
       return false;
     }
     case "quest.accepted": {
@@ -166,6 +169,12 @@ function applyEvent(state: GameState, ev: DomainEvent): boolean {
     }
     case "quest.proposed": {
       state.proposals.push(ev.proposal);
+      // Newer events carry the Coach-approved quest in the same event so one action is always one stored event.
+      for (const quest of ev.suggestedQuests ?? []) addSuggestedQuest(state, quest);
+      return false;
+    }
+    case "quests.drafted": {
+      for (const quest of ev.quests ?? []) addSuggestedQuest(state, quest);
       return false;
     }
     case "activity.reviewed": {

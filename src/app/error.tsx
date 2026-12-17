@@ -11,7 +11,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
   return (
     <div className="flex min-h-screen items-center justify-center px-5">
       <div className="panel w-full max-w-md p-6 text-center" role="alert">
-        <p className="eyebrow mb-1 text-danger">Something went wrong</p>
+        <p className="eyebrow mb-1 text-danger">The forge sputtered</p>
         <h1 className="display text-2xl text-ink">This page hit a snag</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
           Your saved progress is untouched. Try the page again, or return to the overview.

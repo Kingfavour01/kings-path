@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { del, get, list, put } from "@vercel/blob";
 import type { StoredEvent } from "./types";
 import type { AuthUser, DataStore } from "./store";
+import { leaseFileName, leaseWinner, parseLease, type ParsedLease } from "./lease";
 
 function emailKey(email: string): string {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
@@ -40,10 +41,15 @@ async function listAll(prefix: string): Promise<{ pathname: string; url: string 
   return out;
 }
 
+interface BlobLease extends ParsedLease {
+  url: string;
+}
+
 /**
  * Production store on Vercel Blob. Each event is its own immutable, private blob
  * under kp/u/<userId>/ev/. The event stream is append-only and per-user; auth
  * records live under kp/auth/<sha256(email)>.json and never contain secrets in clear text.
+ * Action leases are unique blobs under kp/u/<userId>/locks/ (see lease.ts).
  */
 export class BlobStore implements DataStore {
   readonly kind = "vercel-blob";
@@ -89,8 +95,24 @@ export class BlobStore implements DataStore {
     return `kp/auth-by-user/${userId}.json`;
   }
 
-  private lockPath(userId: string): string {
-    return `kp/u/${userId}/lock.json`;
+  private leasesPrefix(userId: string): string {
+    if (!/^[A-Za-z0-9_-]+$/.test(userId)) throw new Error("invalid userId");
+    return `kp/u/${userId}/locks/`;
+  }
+
+  private async listLeases(prefix: string): Promise<{ live: BlobLease[]; expired: BlobLease[] }> {
+    const blobs = await listAll(prefix);
+    const now = Date.now();
+    const live: BlobLease[] = [];
+    const expired: BlobLease[] = [];
+    for (const b of blobs) {
+      const parsed = parseLease(b.pathname.slice(b.pathname.lastIndexOf("/") + 1));
+      if (!parsed) continue;
+      const lease: BlobLease = { ...parsed, url: b.url };
+      if (lease.expiresAt > now) live.push(lease);
+      else expired.push(lease);
+    }
+    return { live, expired };
   }
 
   async getAuthByEmail(email: string): Promise<AuthUser | null> {
@@ -132,6 +154,15 @@ export class BlobStore implements DataStore {
     return true;
   }
 
+  async updateAuth(user: AuthUser): Promise<void> {
+    await put(this.authPath(user.email), JSON.stringify(user), {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/json",
+    });
+  }
+
   async deleteAuth(email: string): Promise<void> {
     const auth = await this.getAuthByEmail(email);
     await deletePath(this.authPath(email));
@@ -139,30 +170,62 @@ export class BlobStore implements DataStore {
   }
 
   async acquireLock(userId: string, token: string, ttlMs: number): Promise<boolean> {
-    if (!/^[A-Za-z0-9_-]+$/.test(userId)) throw new Error("invalid userId");
-    const pathname = this.lockPath(userId);
-    try {
-      await put(pathname, JSON.stringify({ token, expiresAt: Date.now() + ttlMs }), {
-        access: "private",
-        addRandomSuffix: false,
-        allowOverwrite: false,
-        contentType: "application/json",
-      });
+    const prefix = this.leasesPrefix(userId);
+    const now = Date.now();
+    const expiresAt = now + ttlMs;
+    const ownPath = `${prefix}${leaseFileName(now, expiresAt, token)}`;
+    // Create-only write: our claim is always a brand-new blob nobody else can overwrite.
+    await put(ownPath, JSON.stringify({ token, createdAt: now, expiresAt }), {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: false,
+      contentType: "application/json",
+    });
+    const { live, expired } = await this.listLeases(prefix);
+    const winner = leaseWinner(live);
+    if (winner && winner.token === token && winner.createdAt === now) {
+      if (expired.length > 0) await del(expired.map((e) => e.url)).catch(() => {});
       return true;
-    } catch (e) {
-      if (!isExistsError(e)) throw e;
     }
-    const existing = await readJson<{ token?: string; expiresAt?: number }>(pathname);
-    if (existing && typeof existing.expiresAt === "number" && existing.expiresAt <= Date.now()) {
-      await this.releaseLock(userId, existing.token ?? "");
-    }
+    // Another worker claimed earlier, or the same token already has an earlier live lease.
+    if (winner && winner.token === token) return true;
+    const own = live.find((l) => l.name === ownPath.slice(prefix.length));
+    if (own) await del(own.url).catch(() => undefined);
+    else await deletePath(ownPath).catch(() => undefined);
     return false;
   }
 
+  async renewLock(userId: string, token: string, ttlMs: number): Promise<boolean> {
+    const prefix = this.leasesPrefix(userId);
+    const { live } = await this.listLeases(prefix);
+    const now = Date.now();
+    const mine = live.filter((l) => l.token === token);
+    if (mine.length === 0) return false;
+    const earliest = mine.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b));
+    const latestExpires = Math.max(...mine.map((l) => l.expiresAt));
+    if (latestExpires - now >= Math.floor(ttlMs * 0.75)) return true;
+    // Keep the original creation time so renewing never changes queue order.
+    const expiresAt = now + ttlMs;
+    const nextName = leaseFileName(earliest.createdAt, expiresAt, token);
+    if (nextName !== earliest.name || mine.length > 1) {
+      await put(`${prefix}${nextName}`, JSON.stringify({ token, createdAt: earliest.createdAt, expiresAt }), {
+        access: "private",
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: "application/json",
+      });
+      const superseded = mine.filter((l) => l.name !== nextName);
+      if (superseded.length > 0) await del(superseded.map((s) => s.url)).catch(() => undefined);
+    }
+    return true;
+  }
+
   async releaseLock(userId: string, token: string): Promise<void> {
-    if (!/^[A-Za-z0-9_-]+$/.test(userId)) return;
-    const pathname = this.lockPath(userId);
-    const existing = await readJson<{ token?: string }>(pathname);
-    if (existing && existing.token === token) await deletePath(pathname);
+    if (!/^[A-Za-z0-9_-]+$/.test(userId) || !token) return;
+    const prefix = this.leasesPrefix(userId);
+    const blobs = await listAll(prefix);
+    // Delete only leases that literally carry this caller's token.
+    const mine = blobs.filter((b) => parseLease(b.pathname.slice(b.pathname.lastIndexOf("/") + 1))?.token === token);
+    if (mine.length > 0) await del(mine.map((m) => m.url));
   }
 }

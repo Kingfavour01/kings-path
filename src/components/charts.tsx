@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 export interface Point {
   label: string;
@@ -20,7 +20,7 @@ export function BarChart({ data, height = 180, color = "#e8873a", target, unit =
       {target !== undefined && target > 0 && (
         <g>
           <line x1={0} x2={width} y1={padTop + innerH - (target / max) * innerH} y2={padTop + innerH - (target / max) * innerH} stroke="#d8b061" strokeDasharray="5 5" strokeWidth={1.2} />
-          <text x={width - 4} y={padTop + innerH - (target / max) * innerH - 5} textAnchor="end" fontSize={11} fill="#d8b061">
+          <text x={width - 4} y={padTop + innerH - (target / max) * innerH - 5} textAnchor="end" fontSize={12} fill="#d8b061">
             target {target}
           </text>
         </g>
@@ -35,7 +35,7 @@ export function BarChart({ data, height = 180, color = "#e8873a", target, unit =
             <title>{`${d.label}: ${d.value} ${unit}`}</title>
             <rect x={x} y={y} width={barW} height={Math.max(d.value > 0 ? 2 : 0, h)} rx={Math.min(4, barW / 2)} fill={color} opacity={d.value > 0 ? 0.92 : 0} />
             {i % step === 0 && (
-              <text x={i * slot + slot / 2} y={height - 8} textAnchor="middle" fontSize={11} fill="#a79b87">
+              <text x={i * slot + slot / 2} y={height - 8} textAnchor="middle" fontSize={12} fill="#a79b87">
                 {d.label}
               </text>
             )}
@@ -68,7 +68,7 @@ export function LineChart({ data, height = 180, color = "#d8b061", unit = "XP" }
         return (
           <g key={t}>
             <line x1={padL} x2={width - padR} y1={y} y2={y} stroke="#2b241c" strokeWidth={1} />
-            <text x={padL - 6} y={y + 4} textAnchor="end" fontSize={11} fill="#938771">
+            <text x={padL - 6} y={y + 4} textAnchor="end" fontSize={12} fill="#938771">
               {Math.round(max * t)}
             </text>
           </g>
@@ -79,10 +79,10 @@ export function LineChart({ data, height = 180, color = "#d8b061", unit = "XP" }
       {pts.length > 0 && <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={4} fill={color} />}
       {data.length > 0 && (
         <>
-          <text x={padL} y={height - 8} fontSize={11} fill="#a79b87">
+          <text x={padL} y={height - 8} fontSize={12} fill="#a79b87">
             {data[0].label}
           </text>
-          <text x={width - padR} y={height - 8} textAnchor="end" fontSize={11} fill="#a79b87">
+          <text x={width - padR} y={height - 8} textAnchor="end" fontSize={12} fill="#a79b87">
             {data[data.length - 1].label}
           </text>
         </>
@@ -114,10 +114,17 @@ export function Heatmap({ data, timezone }: { data: { date: string; xp: number }
     });
   }
   const cols = cells.length > 0 ? cells[cells.length - 1].col + 1 : 0;
+  const totalXp = data.reduce((sum, d) => sum + d.xp, 0);
+  const activeDays = data.filter((d) => d.xp > 0).length;
   return (
     <div>
       <div className="overflow-x-auto pb-1">
-        <div className="grid w-max grid-flow-col gap-1" style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))" }} role="img" aria-label="Activity heatmap for the last 12 weeks">
+        <div
+          className="grid w-max grid-flow-col gap-1"
+          style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))" }}
+          role="img"
+          aria-label={`Activity heatmap for the last 12 weeks: ${activeDays} active days, ${totalXp} XP total. Daily totals are listed below.`}
+        >
           {Array.from({ length: cols * 7 }).map((_, i) => {
             const col = Math.floor(i / 7);
             const row = i % 7;
@@ -133,13 +140,24 @@ export function Heatmap({ data, timezone }: { data: { date: string; xp: number }
           })}
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-between text-[11px] text-faint">
+      <div className="mt-2 flex items-center justify-between text-xs text-faint">
         <span>12 weeks ago</span>
         <span className="flex items-center gap-1">
           Less {colors.map((c) => <span key={c} className="inline-block h-2.5 w-2.5 rounded-[2px]" style={{ background: c }} />)} More
         </span>
         <span>Today ({timezone})</span>
       </div>
+      <details className="mt-3 text-xs text-faint">
+        <summary className="cursor-pointer select-none py-1 hover:text-muted">Daily totals ({activeDays} active days, {totalXp} XP)</summary>
+        <ul className="mt-2 grid max-h-52 grid-cols-2 gap-x-5 gap-y-1 overflow-y-auto pr-1 sm:grid-cols-3">
+          {data.map((d) => (
+            <li key={d.date} className={`flex justify-between gap-2 border-b border-line/40 py-0.5 ${d.xp === 0 ? "opacity-60" : ""}`}>
+              <span>{d.date}</span>
+              <span className={d.xp > 0 ? "text-ink" : ""}>{d.xp} XP</span>
+            </li>
+          ))}
+        </ul>
+      </details>
     </div>
   );
 }

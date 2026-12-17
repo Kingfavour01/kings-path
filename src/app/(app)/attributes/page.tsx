@@ -57,7 +57,7 @@ export default function AttributesPage() {
               </div>
               <p className="mt-2 min-h-[2.5rem] text-sm italic leading-relaxed text-muted">&ldquo;{a.blurb}&rdquo;</p>
               <div className="mt-4">
-                <div className="mb-1 flex items-center justify-between text-[11px] text-faint">
+                <div className="mb-1 flex items-center justify-between text-xs text-faint">
                   <span>{a.xp} XP total</span>
                   <span>{a.info.maxed ? "Max level" : `${a.info.xpIntoLevel} / ${a.info.xpForNext} to Lv ${a.info.level + 1}`}</span>
                 </div>

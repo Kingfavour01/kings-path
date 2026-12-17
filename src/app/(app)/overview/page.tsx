@@ -81,9 +81,9 @@ export default function OverviewPage() {
         <section className="panel rise flex flex-col items-center p-6 text-center">
           <p className="eyebrow mb-4">Standing</p>
           <Ring value={level.progress} size={148} stroke={11}>
-            <span className="eyebrow !text-[10px]">Level</span>
+            <span className="eyebrow !text-xs">Level</span>
             <span className="display text-4xl font-semibold leading-none text-ink">{level.level}</span>
-            <span className="mt-1 text-[11px] text-muted">{view.totalXp.toLocaleString()} XP</span>
+            <span className="mt-1 text-xs text-muted">{view.totalXp.toLocaleString()} XP</span>
           </Ring>
           <p className="mt-4 text-sm text-muted">
             {level.maxed ? "You have reached the current level cap." : `${level.xpForNext - level.xpIntoLevel} XP to Level ${level.level + 1}`}
@@ -110,7 +110,7 @@ export default function OverviewPage() {
                 <span className="panel-quiet px-2 py-1.5">A Quest From God · 0.01%</span>
               </div>
               <button type="button" className="btn btn-primary ember-pulse mt-5 w-full" onClick={drawOmen} disabled={busy}>
-                {pending === "omen" ? "Drawing..." : "Draw today's omen"}
+                {pending === "omen" ? "Drawing…" : "Draw today's omen"}
               </button>
             </>
           ) : (
@@ -126,15 +126,15 @@ export default function OverviewPage() {
                     {rollQuest.attributes.map((a) => (
                       <AttrChip key={a.key} attr={a.key} weight={a.weight} />
                     ))}
-                    <span className="text-[11px] text-faint">{timeLeft(rollQuest.expiresAt, view.serverNow)}</span>
+                    <span className="text-xs text-faint">{timeLeft(rollQuest.expiresAt, view.serverNow)}</span>
                   </div>
                   <button type="button" className="btn btn-primary btn-sm mt-3 w-full" onClick={() => complete(rollQuest)} disabled={busy}>
-                    {pending === `complete-${rollQuest.id}` ? "Sealing..." : "I did it · Claim XP"}
+                    {pending === `complete-${rollQuest.id}` ? "Sealing…" : "I did it · Claim XP"}
                   </button>
                 </div>
               )}
               {rollQuest && rollQuest.status === "completed" && <p className="mt-3 text-sm text-[#9ad69d]">Omen quest completed today. +{rollQuest.xpAwarded} XP sealed in the ledger.</p>}
-              <p className="mt-4 text-[11px] text-faint">Next omen unlocks at midnight in {profile.timezone}.</p>
+              <p className="mt-4 text-xs text-faint">Next omen unlocks at midnight in {profile.timezone}.</p>
             </>
           )}
         </section>
@@ -143,11 +143,11 @@ export default function OverviewPage() {
           <p className="eyebrow">Today at a glance</p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="panel-quiet p-3">
-              <p className="text-[11px] text-faint">XP today</p>
+              <p className="text-xs text-faint">XP today</p>
               <p className="display text-3xl text-ember">{today.xp}</p>
             </div>
             <div className="panel-quiet p-3">
-              <p className="text-[11px] text-faint">Active quests</p>
+              <p className="text-xs text-faint">Active quests</p>
               <p className="display text-3xl text-ink">{active.length}</p>
             </div>
           </div>
@@ -159,10 +159,10 @@ export default function OverviewPage() {
               </span>
             </div>
             <ProgressBar value={weekPct} />
-            <p className="mt-1.5 text-[11px] text-faint">{today.weekXp >= today.weekTarget ? "Weekly target met. Surplus is not obligation." : `${today.weekTarget - today.weekXp} XP to your weekly target.`}</p>
+            <p className="mt-1.5 text-xs text-faint">{today.weekXp >= today.weekTarget ? "Weekly target met. Surplus is not obligation." : `${today.weekTarget - today.weekXp} XP to your weekly target.`}</p>
           </div>
           <div className="mt-4 rounded-xl border border-line bg-black/20 p-3">
-            <p className="text-[11px] text-faint">Lowest attribute</p>
+            <p className="text-xs text-faint">Lowest attribute</p>
             <div className="mt-1 flex items-center justify-between">
               <span className="text-sm font-semibold text-ink">
                 {weakest.key} · {weakest.name}
@@ -216,11 +216,11 @@ export default function OverviewPage() {
                   {q.attributes.map((a) => (
                     <AttrChip key={a.key} attr={a.key} weight={a.weight} />
                   ))}
-                  <span className="text-[11px] text-faint">{timeLeft(q.expiresAt, view.serverNow)}</span>
+                  <span className="text-xs text-faint">{timeLeft(q.expiresAt, view.serverNow)}</span>
                 </div>
                 <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{q.description}</p>
                 <button type="button" className="btn btn-primary btn-sm mt-3 self-start" onClick={() => complete(q)} disabled={busy}>
-                  {pending === `complete-${q.id}` ? "Sealing..." : q.sessions > 1 ? `Complete all ${q.sessions} sessions` : "Mark complete"}
+                  {pending === `complete-${q.id}` ? "Sealing…" : q.sessions > 1 ? `Complete all ${q.sessions} sessions` : "Mark complete"}
                 </button>
               </article>
             ))}
@@ -252,7 +252,7 @@ export default function OverviewPage() {
                 </div>
                 <div className="mt-3 flex gap-2">
                   <button type="button" className="btn btn-sm" onClick={() => accept(q)} disabled={busy}>
-                    {pending === `accept-${q.id}` ? "Accepting..." : "Accept"}
+                    {pending === `accept-${q.id}` ? "Accepting…" : "Accept"}
                   </button>
                   <Link href="/quests" className="btn btn-ghost btn-sm">
                     Review

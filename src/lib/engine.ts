@@ -291,11 +291,9 @@ export function proposeQuest(state: GameState, actionId: string, now: Date, inpu
   const todayCount = state.proposals.filter((p) => localDate(new Date(p.at), tz) === today).length;
   if (todayCount >= 20) fail("RATE_LIMIT", "You have reached 20 quest proposals today. Rest and return tomorrow.", 429);
   const { proposal, quest } = reviewProposal(state, actionId, now, input);
-  const events: NewEvent[] = [];
   const result: Record<string, unknown> = { proposal, quest: quest ?? null, verdict: proposal.verdict, coachNote: proposal.coachNote };
-  events.push(event(now, "quest.proposed", { proposal }, actionId, result));
-  if (quest) events.push(event(now, "quest.suggested", { quest }, undefined));
-  return { events, result };
+  // One action writes exactly one event: the proposal and any approved quest are stored together or not at all.
+  return { events: [event(now, "quest.proposed", { proposal, suggestedQuests: quest ? [quest] : [] }, actionId, result)], result };
 }
 
 export function draftCoachQuests(state: GameState, actionId: string, now: Date): EngineOutput {
@@ -306,9 +304,9 @@ export function draftCoachQuests(state: GameState, actionId: string, now: Date):
   if (existing >= maxDrafts) fail("DRAFT_LIMIT", `The Coach has already drafted ${maxDrafts} quests for you today. Accept, edit or dismiss them first.`, 429);
   const quests = draftQuests(state, now, maxDrafts - existing);
   if (quests.length === 0) fail("NO_DRAFTS", "No new drafts available right now.", 409);
-  const events: NewEvent[] = quests.map((quest, i) => event(now, "quest.suggested", { quest }, i === 0 ? actionId : undefined, i === 0 ? { quests } : undefined));
-  if (quests.length > 1) events[0].result = { quests };
-  return { events, result: { quests } };
+  // One action writes exactly one event carrying every drafted quest, so a crash can never store only half a batch.
+  const result = { quests };
+  return { events: [event(now, "quests.drafted", { quests }, actionId, result)], result };
 }
 
 // ---------------------------------------------------------------------------

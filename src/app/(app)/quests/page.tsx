@@ -14,13 +14,14 @@ const CADENCES: { value: Cadence; label: string }[] = [
 ];
 const DIFFICULTIES: Difficulty[] = ["light", "standard", "hard", "severe", "legendary"];
 
+// Minutes and sessions stay strings while typing so clearing a field never snaps it to 0; they are parsed on submit.
 const EMPTY_FORM = {
   title: "",
   description: "",
   cadence: "daily" as Cadence,
   difficulty: "standard" as Difficulty,
-  durationMinutes: 30,
-  sessions: 1,
+  durationMinutes: "30",
+  sessions: "1",
   attrs: ["SKL"] as AttributeKey[],
 };
 
@@ -31,7 +32,7 @@ export default function QuestsPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [review, setReview] = useState<{ verdict: string; note: string; title: string } | null>(null);
   const [editing, setEditing] = useState<QuestView | null>(null);
-  const [editForm, setEditForm] = useState({ title: "", description: "", durationMinutes: 30, difficulty: "standard" as Difficulty, sessions: 1 });
+  const [editForm, setEditForm] = useState({ title: "", description: "", durationMinutes: "30", difficulty: "standard" as Difficulty, sessions: "1" });
   const [sessionsDone, setSessionsDone] = useState<Record<string, number>>({});
   const [pending, setPending] = useState<string | null>(null);
   if (!view) return null;
@@ -65,13 +66,23 @@ export default function QuestsPage() {
   function submitProposal(e: React.FormEvent) {
     e.preventDefault();
     const weight = 1 / Math.max(1, form.attrs.length);
-    void run("propose", "/api/quests/propose", { ...form, attributes: form.attrs.map((key) => ({ key, weight })) }, (r) => {
-      setReview({ verdict: String(r.verdict), note: String(r.coachNote), title: form.title || "Your proposal" });
-      if (r.verdict === "approved" || r.verdict === "adjusted") {
-        setForm(EMPTY_FORM);
-        chime("xp");
-      } else chime("deny");
-    });
+    void run(
+      "propose",
+      "/api/quests/propose",
+      {
+        ...form,
+        durationMinutes: Number(form.durationMinutes || 0),
+        sessions: Number(form.sessions || 0),
+        attributes: form.attrs.map((key) => ({ key, weight })),
+      },
+      (r) => {
+        setReview({ verdict: String(r.verdict), note: String(r.coachNote), title: form.title || "Your proposal" });
+        if (r.verdict === "approved" || r.verdict === "adjusted") {
+          setForm(EMPTY_FORM);
+          chime("xp");
+        } else chime("deny");
+      },
+    );
   }
 
   function complete(q: QuestView) {
@@ -103,13 +114,14 @@ export default function QuestsPage() {
 
   function openEdit(q: QuestView) {
     setEditing(q);
-    setEditForm({ title: q.title, description: q.description, durationMinutes: q.durationMinutes, difficulty: q.difficulty, sessions: q.sessions });
+    setEditForm({ title: q.title, description: q.description, durationMinutes: String(q.durationMinutes), difficulty: q.difficulty, sessions: String(q.sessions) });
   }
 
   function saveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editing) return;
-    void run("edit", "/api/quests/edit", { questId: editing.id, patch: editForm }, () => {
+    const patch = { ...editForm, durationMinutes: Number(editForm.durationMinutes || 0), sessions: Number(editForm.sessions || 0) };
+    void run("edit", "/api/quests/edit", { questId: editing.id, patch }, () => {
       notify("Suggestion updated.", "ok");
       setEditing(null);
     });
@@ -123,7 +135,7 @@ export default function QuestsPage() {
         sub="Accept what is worth doing, complete it honestly, and let the server seal the XP. Daily quests return each local day, weekly quests each local week. The Coach writes or reviews every quest before it reaches your board."
         right={
           <button type="button" className="btn" onClick={draft} disabled={busy}>
-            {pending === "draft" ? "Drafting..." : "Ask Coach to draft quests"}
+            {pending === "draft" ? "Drafting…" : "Ask Coach to draft quests"}
           </button>
         }
       />
@@ -155,7 +167,7 @@ export default function QuestsPage() {
                   <span className="chip">{q.difficulty}</span>
                   <span className="chip">{q.durationMinutes} min</span>
                   <span className="chip">{q.sessions} session{q.sessions > 1 ? "s" : ""}</span>
-                  <span className="text-[11px] text-faint">{timeLeft(q.expiresAt, view.serverNow)}</span>
+                  <span className="text-xs text-faint">{timeLeft(q.expiresAt, view.serverNow)}</span>
                 </div>
                 {q.coachNote && <p className="mt-3 rounded-lg border border-line bg-black/20 p-3 text-xs leading-relaxed text-muted"><span className="font-semibold text-gold">Coach:</span> {q.coachNote}</p>}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -172,7 +184,7 @@ export default function QuestsPage() {
                     </label>
                   )}
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => complete(q)} disabled={busy}>
-                    {pending === `complete-${q.id}` ? "Sealing..." : "I did it · Claim XP"}
+                    {pending === `complete-${q.id}` ? "Sealing…" : "I did it · Claim XP"}
                   </button>
                 </div>
               </article>
@@ -217,7 +229,7 @@ export default function QuestsPage() {
                 {q.coachNote && <p className="mt-2 text-xs leading-relaxed text-faint"><span className="font-semibold text-gold">Coach:</span> {q.coachNote}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => accept(q)} disabled={busy}>
-                    {pending === `accept-${q.id}` ? "Accepting..." : "Accept"}
+                    {pending === `accept-${q.id}` ? "Accepting…" : "Accept"}
                   </button>
                   {q.origin !== "starter" && (
                     <button type="button" className="btn btn-sm" onClick={() => openEdit(q)} disabled={busy}>
@@ -271,11 +283,11 @@ export default function QuestsPage() {
               </div>
               <div>
                 <label className="label" htmlFor="pq-dur">Minutes per session</label>
-                <input id="pq-dur" type="number" min={5} max={240} className="input" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })} />
+                <input id="pq-dur" type="number" min={5} max={240} inputMode="numeric" required className="input" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} />
               </div>
               <div>
                 <label className="label" htmlFor="pq-sess">Sessions</label>
-                <input id="pq-sess" type="number" min={1} max={10} className="input" value={form.sessions} onChange={(e) => setForm({ ...form, sessions: Number(e.target.value) })} />
+                <input id="pq-sess" type="number" min={1} max={10} inputMode="numeric" required className="input" value={form.sessions} onChange={(e) => setForm({ ...form, sessions: e.target.value })} />
               </div>
             </div>
             <div>
@@ -292,7 +304,7 @@ export default function QuestsPage() {
               </div>
             </div>
             <button type="submit" className="btn btn-primary w-full" disabled={busy || form.attrs.length === 0}>
-              {pending === "propose" ? "Coach is reviewing..." : "Send to Coach for review"}
+              {pending === "propose" ? "Coach is reviewing…" : "Send to Coach for review"}
             </button>
           </form>
           {review && (
@@ -322,7 +334,7 @@ export default function QuestsPage() {
                       <VerdictChip verdict={p.verdict} />
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-muted">{p.coachNote}</p>
-                    <p className="mt-1 text-[11px] text-faint">
+                    <p className="mt-1 text-xs text-faint">
                       {p.cadence} · {p.difficulty} · {p.durationMinutes} min · {p.sessions} session{p.sessions > 1 ? "s" : ""} · {new Date(p.at).toLocaleDateString("en-GB", { timeZone: view.profile.timezone })}
                     </p>
                   </li>
@@ -379,17 +391,17 @@ export default function QuestsPage() {
               </div>
               <div>
                 <label className="label" htmlFor="eq-dur">Minutes</label>
-                <input id="eq-dur" type="number" min={5} max={240} className="input" value={editForm.durationMinutes} onChange={(e) => setEditForm({ ...editForm, durationMinutes: Number(e.target.value) })} />
+                <input id="eq-dur" type="number" min={5} max={240} inputMode="numeric" required className="input" value={editForm.durationMinutes} onChange={(e) => setEditForm({ ...editForm, durationMinutes: e.target.value })} />
               </div>
               <div>
                 <label className="label" htmlFor="eq-sess">Sessions</label>
-                <input id="eq-sess" type="number" min={1} max={10} className="input" value={editForm.sessions} onChange={(e) => setEditForm({ ...editForm, sessions: Number(e.target.value) })} />
+                <input id="eq-sess" type="number" min={1} max={10} inputMode="numeric" required className="input" value={editForm.sessions} onChange={(e) => setEditForm({ ...editForm, sessions: e.target.value })} />
               </div>
             </div>
             <p className="text-xs leading-relaxed text-faint">XP is recalculated by the server when you complete the quest, using the same framework the Coach used.</p>
             <div className="flex gap-2">
               <button type="submit" className="btn btn-primary" disabled={busy}>
-                {pending === "edit" ? "Saving..." : "Save changes"}
+                {pending === "edit" ? "Saving…" : "Save changes"}
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>
                 Cancel

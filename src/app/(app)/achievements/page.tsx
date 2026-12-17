@@ -80,7 +80,7 @@ export default function AchievementsPage() {
         right={
           <div className="panel px-4 py-3 text-center">
             <p className="display text-3xl text-gold">{unlockedCount}<span className="text-lg text-faint"> / {achievements.length}</span></p>
-            <p className="text-[11px] text-faint">unlocked</p>
+            <p className="text-xs text-faint">unlocked</p>
           </div>
         }
       />
@@ -95,17 +95,17 @@ export default function AchievementsPage() {
           <div className="flex gap-3 text-center">
             <div className="panel-quiet px-4 py-2">
               <p className="display text-2xl text-ember">{season.xp}</p>
-              <p className="text-[11px] text-faint">season XP</p>
+              <p className="text-xs text-faint">season XP</p>
             </div>
             <div className="panel-quiet px-4 py-2">
               <p className="display text-2xl text-ink">{season.quests}</p>
-              <p className="text-[11px] text-faint">quests done</p>
+              <p className="text-xs text-faint">quests done</p>
             </div>
           </div>
         </div>
         <div className="mt-4">
           <ProgressBar value={seasonPct} color="#d8b061" />
-          <div className="mt-1 flex justify-between text-[11px] text-faint">
+          <div className="mt-1 flex justify-between text-xs text-faint">
             <span>0</span>
             <span>500 · Spark</span>
             <span>2,000 · Flame</span>
@@ -161,15 +161,20 @@ export default function AchievementsPage() {
                     {a.hidden && !a.unlocked ? "Hidden" : a.tierLabel}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    {isPinned && <span className="text-xs text-gold" title="Pinned">★</span>}
-                    {a.unlocked ? <span className="text-[11px] font-semibold text-[#9ad69d]">Unlocked</span> : <span className="text-[11px] text-faint">{Math.round(a.progress * 100)}%</span>}
+                    {isPinned && (
+                      <span className="text-xs text-gold">
+                        <span aria-hidden="true">★</span>
+                        <span className="sr-only">Pinned</span>
+                      </span>
+                    )}
+                    {a.unlocked ? <span className="text-xs font-semibold text-[#9ad69d]">Unlocked</span> : <span className="text-xs text-faint">{Math.round(a.progress * 100)}%</span>}
                   </div>
                 </div>
                 <h3 className={`display mt-3 text-xl leading-tight ${a.unlocked ? "text-ink" : "text-muted"}`}>{a.name}</h3>
                 <p className="mt-1 flex-1 text-xs leading-relaxed text-muted">{a.description}</p>
                 {!a.unlocked && !a.hidden && (
                   <div className="mt-3">
-                    <div className="mb-1 flex justify-between text-[10px] text-faint">
+                    <div className="mb-1 flex justify-between text-xs text-faint">
                       <span>{Math.min(a.current, a.goal).toLocaleString()}</span>
                       <span>{a.goal.toLocaleString()}</span>
                     </div>
@@ -178,7 +183,7 @@ export default function AchievementsPage() {
                     </div>
                   </div>
                 )}
-                {a.title && a.unlocked && <p className="mt-2 text-[11px] text-gold">Title: {a.title}</p>}
+                {a.title && a.unlocked && <p className="mt-2 text-xs text-gold">Title: {a.title}</p>}
               </button>
             );
           })}
@@ -231,21 +236,21 @@ export default function AchievementsPage() {
                       {(journal[current.code] ?? []).map((j) => (
                         <li key={`${j.at}-${j.note}`} className="panel-quiet px-3 py-2 text-xs">
                           <p className="leading-relaxed text-ink">{j.note}</p>
-                          <p className="mt-1 text-[10px] text-faint">{fmtDate(j.at, profile.timezone, true)}</p>
+                          <p className="mt-1 text-xs text-faint">{fmtDate(j.at, profile.timezone, true)}</p>
                         </li>
                       ))}
                     </ul>
                   )}
                   <form className="mt-2 flex gap-2" onSubmit={addNote}>
-                    <input className="input flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Write a short reflection..." maxLength={500} aria-label="Journal note" />
+                    <input className="input flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Write a short reflection…" maxLength={500} aria-label="Journal note" />
                     <button type="submit" className="btn btn-sm" disabled={busy || note.trim().length < 2}>
-                      {pending === "note" ? "Saving..." : "Add note"}
+                      {pending === "note" ? "Saving…" : "Add note"}
                     </button>
                   </form>
                 </div>
               </>
             )}
-            <p className="text-[11px] text-faint">Your timezone is {profile.timezone}; local date {today.date}. Pinned: {pinned.length}/{maxPinned}. Titles earned: {titles.length}.</p>
+            <p className="text-xs text-faint">Your timezone is {profile.timezone}; local date {today.date}. Pinned: {pinned.length}/{maxPinned}. Titles earned: {titles.length}.</p>
           </div>
         )}
       </Modal>

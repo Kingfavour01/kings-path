@@ -69,11 +69,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
+      <a href="#main" className="skip-link">
+        Skip to main content
+      </a>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-black/35 px-4 py-5 backdrop-blur-xl lg:flex">
         <Link href="/overview" className="block px-2">
           <p className="eyebrow text-ember">The King&apos;s</p>
           <p className="display text-3xl leading-none text-ink">Path</p>
-          <p className="mt-2 text-[11px] italic leading-snug text-faint">&ldquo;Be transformed by the renewing of your mind.&rdquo; Romans 12:2</p>
+          <p className="mt-2 text-xs italic leading-snug text-faint">&ldquo;Be transformed by the renewing of your mind.&rdquo; Romans 12:2</p>
         </Link>
         <nav className="mt-7 flex flex-1 flex-col gap-1" aria-label="Main">
           {NAV.map((n) => {
@@ -82,9 +85,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Link key={n.href} href={n.href} className={`nav-link ${active ? "nav-link-active" : ""}`} aria-current={active ? "page" : undefined}>
                 <Icon d={n.icon} />
                 {n.label}
-                {n.href === "/achievements" && <span className="ml-auto text-[11px] text-faint">{view.achievements.filter((a) => a.unlocked).length}</span>}
+                {n.href === "/achievements" && <span className="ml-auto text-xs text-faint">{view.achievements.filter((a) => a.unlocked).length}</span>}
                 {n.href === "/quests" && view.quests.filter((q) => q.status === "active").length > 0 && (
-                  <span className="ml-auto rounded-full bg-ember/20 px-2 py-0.5 text-[11px] font-semibold text-ember">{view.quests.filter((q) => q.status === "active").length}</span>
+                  <span className="ml-auto rounded-full bg-ember/20 px-2 py-0.5 text-xs font-semibold text-ember">{view.quests.filter((q) => q.status === "active").length}</span>
                 )}
               </Link>
             );
@@ -94,11 +97,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-ink">{name}</p>
-              <p className="truncate text-[11px] text-muted">{title ? title : `Level ${view.level.level} Pilgrim`}</p>
+              <p className="truncate text-xs text-muted">{title ? title : `Level ${view.level.level} Pilgrim`}</p>
             </div>
             <span className="chip chip-ember shrink-0">Lv {view.level.level}</span>
           </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-faint">
+          <div className="mt-2 flex items-center justify-between text-xs text-faint">
             <span>{view.totalXp.toLocaleString()} XP</span>
             <span>{view.profile.timezone}</span>
           </div>
@@ -130,8 +133,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
         </header>
-        <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
-        <footer className="border-t border-line px-6 py-5 text-center text-[11px] text-faint lg:px-10">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 focus:outline-none sm:px-6 lg:px-10 lg:py-10">
+          {children}
+        </main>
+        <footer className="border-t border-line px-6 py-5 text-center text-xs text-faint lg:px-10">
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
             <Link href="/privacy" className="hover:text-muted">Privacy</Link>
             <Link href="/terms" className="hover:text-muted">Terms</Link>

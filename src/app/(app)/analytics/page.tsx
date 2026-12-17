@@ -9,7 +9,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
     <div className="panel p-4">
       <p className="eyebrow">{label}</p>
       <p className="display mt-1 text-3xl text-ink">{value}</p>
-      {hint && <p className="mt-1 text-[11px] leading-snug text-faint">{hint}</p>}
+      {hint && <p className="mt-1 text-xs leading-snug text-faint">{hint}</p>}
     </div>
   );
 }
@@ -72,11 +72,11 @@ export default function AnalyticsPage() {
           <div className="mt-5 grid grid-cols-2 gap-3 text-center">
             <div className="panel-quiet p-3">
               <p className="display text-2xl text-ink">{stats.weeksHitTarget}</p>
-              <p className="mt-0.5 text-[11px] text-faint">weeks at target</p>
+              <p className="mt-0.5 text-xs text-faint">weeks at target</p>
             </div>
             <div className="panel-quiet p-3">
               <p className="display text-2xl text-ink">{stats.longestStreak}</p>
-              <p className="mt-0.5 text-[11px] text-faint">longest streak</p>
+              <p className="mt-0.5 text-xs text-faint">longest streak</p>
             </div>
           </div>
         </section>

@@ -13,9 +13,10 @@ export const ATTR_COLORS: Record<AttributeKey, string> = {
 
 export function AttrChip({ attr, weight }: { attr: AttributeKey; weight?: number }) {
   const color = ATTR_COLORS[attr];
+  // The full attribute name is printed, not hidden behind a hover tooltip, so touch and screen-reader users get it too.
   return (
-    <span className="chip" style={{ borderColor: `${color}66`, color, background: `${color}14` }} title={ATTR_META[attr].name}>
-      {attr}
+    <span className="chip" style={{ borderColor: `${color}66`, color, background: `${color}14` }} title={`${ATTR_META[attr].name} · ${ATTR_META[attr].virtue}`}>
+      {ATTR_META[attr].name}
       {weight !== undefined && weight < 1 ? ` ${Math.round(weight * 100)}%` : ""}
     </span>
   );
@@ -130,7 +131,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="fade-in max-h-[90vh] overflow-y-auto p-5">
+      <div className="fade-in max-h-[90vh] overflow-y-auto overscroll-contain p-5">
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 className="display text-2xl text-ink">{title}</h2>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">

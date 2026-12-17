@@ -5,7 +5,7 @@ import { FileStore } from "./fileStore";
 import { BlobStore } from "./blobStore";
 import { fold, type GameState } from "./fold";
 import type { DomainEvent, StoredEvent } from "./types";
-import { createSessionToken, hashPassword, isValidEmail, normalizeEmail, passwordProblem, verifyPassword } from "./auth";
+import { createSessionToken, hashPassword, isValidEmail, needsRehash, normalizeEmail, passwordProblem, verifyPassword } from "./auth";
 import { DomainError, type EngineOutput } from "./engine";
 import { starterQuests } from "./starters";
 import { isValidTimezone } from "./time";
@@ -103,6 +103,15 @@ export async function authenticate(emailRaw: string, password: string, store: Da
     return null;
   }
   if (!(await verifyPassword(password, auth.salt, auth.passwordHash, auth.passwordParams))) return null;
+  if (needsRehash(auth.passwordParams)) {
+    try {
+      // Upgrade legacy-cost hashes to the current scrypt cost on the next successful sign-in.
+      const upgraded = await hashPassword(password);
+      await store.updateAuth({ ...auth, passwordHash: upgraded.hash, salt: upgraded.salt, passwordParams: upgraded.params });
+    } catch {
+      // The old hash stays valid; the next sign-in tries the upgrade again.
+    }
+  }
   return { userId: auth.userId, token: createSessionToken(auth.userId) };
 }
 
@@ -118,7 +127,9 @@ export interface ActionOutcome {
 }
 
 const LOCK_TTL_MS = 20_000;
+const LOCK_RENEW_MS = 5_000;
 const LOCK_WAIT_MS = 8_000;
+const LEASE_LOST_MESSAGE = "This change took too long and lost its place in the queue. Nothing was saved. Please try again.";
 const localQueues = new Map<string, Promise<void>>();
 
 function sleep(ms: number): Promise<void> {
@@ -139,9 +150,11 @@ async function acquireStoreLock(store: DataStore, userId: string): Promise<strin
 
 /**
  * Serialises every write for one user inside this process and, across serverless
- * instances, through a short-lived atomic lock in the shared store.
+ * instances, through a short-lived, token-owned lease in the shared store. The
+ * lease is renewed while a slow action runs, and `assertLease` re-checks it
+ * before anything is written so a worker that lost its lease saves nothing.
  */
-async function withUserLock<T>(store: DataStore, userId: string, fn: () => Promise<T>): Promise<T> {
+async function withUserLock<T>(store: DataStore, userId: string, fn: (assertLease: () => Promise<void>) => Promise<T>): Promise<T> {
   const key = `${store.kind}:${userId}`;
   const prev = localQueues.get(key) ?? Promise.resolve();
   let release!: () => void;
@@ -153,13 +166,37 @@ async function withUserLock<T>(store: DataStore, userId: string, fn: () => Promi
   await prev.catch(() => undefined);
   try {
     const token = await acquireStoreLock(store, userId);
+    let lost = false;
+    const timer = setInterval(() => {
+      store
+        .renewLock(userId, token, LOCK_TTL_MS)
+        .then((ok) => {
+          if (!ok) lost = true;
+        })
+        .catch(() => undefined);
+    }, LOCK_RENEW_MS);
+    timer.unref?.();
+    const assertLease = async () => {
+      if (lost) throw new DomainError("BUSY", LEASE_LOST_MESSAGE, 409);
+      let ok = false;
+      try {
+        ok = await store.renewLock(userId, token, LOCK_TTL_MS);
+      } catch {
+        ok = false;
+      }
+      if (!ok) {
+        lost = true;
+        throw new DomainError("BUSY", LEASE_LOST_MESSAGE, 409);
+      }
+    };
     try {
-      return await fn();
+      return await fn(assertLease);
     } finally {
+      clearInterval(timer);
       try {
         await store.releaseLock(userId, token);
       } catch {
-        // The lock lease expires on its own if release fails.
+        // The lease expires on its own if release fails.
       }
     }
   } finally {
@@ -176,7 +213,7 @@ export async function runAction(
   now: Date = new Date(),
 ): Promise<ActionOutcome> {
   const actionId = actionIdRaw && /^[A-Za-z0-9_.:-]{8,120}$/.test(actionIdRaw) ? actionIdRaw : newActionId();
-  return withUserLock(store, userId, async () => {
+  return withUserLock(store, userId, async (assertLease) => {
     const { state } = await loadGame(userId, store, now);
     const prior = state.actions[actionId];
     if (prior) return { state, result: prior.result, replayed: true };
@@ -184,6 +221,7 @@ export async function runAction(
     if (output.events.length === 0) {
       return { state, result: output.result, replayed: false };
     }
+    await assertLease();
     const toStore: StoredEvent[] = output.events.map((e) => ({ ...(e as DomainEvent), userId } as StoredEvent));
     await store.appendEvents(userId, toStore);
     const fresh = await loadGame(userId, store, now);
