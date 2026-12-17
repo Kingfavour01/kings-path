@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#2a1a0c"/>
+      <stop offset="100%" stop-color="#0b0a09"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6c47a"/>
+      <stop offset="55%" stop-color="#e8873a"/>
+      <stop offset="100%" stop-color="#c9651d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#3a2a18" stroke-width="6"/>
+  <!-- crown / forge flame mark -->
+  <path d="M128 330 L156 178 L214 250 L256 132 L298 250 L356 178 L384 330 Z" fill="none" stroke="url(#gold)" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M140 376 H372" stroke="#d8b061" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="256" cy="286" r="20" fill="#f6c47a"/>
+</svg>
