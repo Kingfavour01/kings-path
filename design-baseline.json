@@ -1,0 +1,40 @@
+{
+  "tool": "mobile-design-review",
+  "date": "2026-12-17",
+  "commit": "7488b5e (app code e8e9774)",
+  "scope": ["landing", "login", "register", "overview", "attributes", "quests", "research", "achievements", "activity", "analytics", "coach", "settings", "legal pages", "PWA shell"],
+  "methodNote": "Shared rubric files (_shared/references/review-rubric.md, tells.md) are not installed with this skill copy; the ten-category rubric structure, tell catalog from mobile-taste section 10, and live Playwright walkthrough (iPhone 390x844, Pixel 360x800, desktop 1440x900) were used instead. Letter scale: A excellent, B good, C acceptable, D poor, F fail.",
+  "verifiedOn": ["Chromium iPhone 14 viewport (390x844, DPR3, touch)", "Chromium Pixel 7 viewport (360x800, DPR2.75, touch)", "Desktop 1440x900"],
+  "notVerified": ["Real iOS Safari / Android Chrome device run", "safe-area insets on real notched device (standalone PWA)", "Dynamic Type / font scale beyond defaults", "keyboard-open behaviour"],
+  "categoryScores": {
+    "firstImpression": "B",
+    "navigation": "C",
+    "layoutSpacing": "B",
+    "typography": "B",
+    "colorContrast": "B+",
+    "touchInteraction": "B",
+    "states": "B",
+    "motion": "B-",
+    "accessibility": "B+",
+    "contentCopy": "A-"
+  },
+  "designScore": "B",
+  "aiSlopScore": "low",
+  "findings": [
+    { "id": "F-001", "impact": "high", "category": "navigation", "tell": 5, "evidence": "src/components/shell.tsx:116-131: mobile nav is 9 destinations in a horizontally scrolling chip strip; labels truncate at 360px (\"Acti\", \"Achie\"); primary loop needs horizontal scrolling; no bottom tab bar", "fix": "Bottom tab bar with 4 primary destinations + More sheet; desktop sidebar unchanged" },
+    { "id": "F-002", "impact": "high", "category": "layout", "evidence": "viewportFit=cover is set (src/app/layout.tsx) but no env(safe-area-inset-*) padding anywhere in globals.css or shell; in standalone PWA the home indicator and notch overlap content", "fix": "Safe-area padding on header, main, and new bottom bar" },
+    { "id": "F-003", "impact": "medium", "category": "layout", "evidence": "PageHeader sub paragraphs (src/components/ui.tsx:86) run 3-5 lines on every screen at 390px, pushing real content a full viewport down", "fix": "Compact header on phones; trim longest sub copy; move detail below first content" },
+    { "id": "F-004", "impact": "medium", "category": "color", "evidence": "16 inline hex literals in screens (e.g. analytics/page.tsx:100 #9ad69d, quests/page.tsx:150 #f3d27a, attributes/page.tsx:31 #221c16) outside the token block", "fix": "Token them: --color-ok-text, --color-danger-text, --color-track, --color-special-god etc." },
+    { "id": "F-005", "impact": "low", "category": "touch", "evidence": "\"The King's Path\" header home link is 28px tall and \"All quests\" link on overview is 16px tall on phones (walkthrough measure)", "fix": "44px hit areas on both" },
+    { "id": "F-006", "impact": "low", "category": "states", "evidence": "Shell shows only a spinner while loading state (shell.tsx:39); no skeleton mirroring the overview layout", "fix": "Skeleton for the overview stand-in while /api/state loads" },
+    { "id": "F-007", "impact": "low", "category": "motion", "evidence": "Press feedback is a 1px translate only (globals.css .btn:active); no scale, no mobile tab press state; page changes are instant swaps", "fix": "Scale press states, subtle page fade-in, tab bar active state" },
+    { "id": "F-008", "impact": "low", "category": "navigation", "evidence": "Sign out lives in the mobile footer (shell.tsx:145) - a destructive account action in the least prominent spot; profile/settings not reachable from the tab bar", "fix": "Move sign out into More sheet; keep footer for legal links" },
+    { "id": "F-009", "impact": "low", "category": "content", "evidence": "\"Welcome back, {name}\" greeting (kept deliberately: asserted by app.spec.ts:189 and it is the personal-ledger voice)", "fix": "keep" },
+    { "id": "F-010", "impact": "low", "category": "layout", "evidence": "Footer duplicates sign out and 4 legal links on every phone screen; takes prime space above home indicator", "fix": "Compact footer on phones once More sheet exists" }
+  ],
+  "greps": {
+    "emDash": "clean", "emojiIcons": "clean", "indigo": "clean", "alertAbuse": "clean",
+    "fillerVerbs": "clean", "fakeNames": "clean",
+    "inlineHex": "16 hits (F-004)", "scrollViewOfMap": "n/a (web, bounded maps)"
+  }
+}
