@@ -219,3 +219,33 @@ warm neutral ramp, platform-conventional radii, native `<dialog>` behaviour.
 - NOT verified on real hardware: standalone-PWA notch/home-indicator rendering (no
   physical device or emulator reachable from this PC), Dynamic Type at 200%, keyboard-open
   behaviour, scroll performance on low-end phones. These need a phone pass by the King.
+
+## Second pass: per-screen recomposition (commit 182298f)
+
+After the shell-and-tokens first pass, every screen was re-walked at 390px and 360px
+against the rebuilt production bundle. Two remaining problems were found and fixed:
+
+1. **Research: four stat panels stacked single-column at 360px.** Plain English: the four
+   small "Sessions logged / Minutes of thought / Investigations concluded / Knowledge
+   level" counters each took a full row, so the top of the screen was all cards and the
+   actual investigation form sat below the fold. Fix: the stat grid is now
+   `grid-cols-2` at phone widths, `xl:grid-cols-4` on wide desktop, with `gap-3`. Each
+   counter stays fully readable at 360px (two per row, ~166px each).
+2. **Coach: quick-prompt chips truncated in a horizontal scroll strip.** Plain English:
+   the suggested questions ("How am I doing on my progress?" etc.) sat in a single
+   horizontal line; at 360px each chip was clipped mid-word and the user had to scroll
+   sideways, which is a mobile anti-pattern for primary actions. Fix: chips wrap
+   (`flex-wrap`) at phone widths; the horizontal scroll strip remains at `sm:` and up.
+
+Screens re-checked and left unchanged, with reasons: Overview (standing ring, omen,
+glance cards and proposal cards all compose well at 360), Quests (single column, 44px
+action rows), Attributes (single list), Activity (form fields full-width, capped copy
+fits), Analytics (stat panels stack intentionally; charts keep minimum legible height),
+Achievements (long ledger list, but rows are dense by design and all targets pass),
+Settings (long form with full-width fields; delete panel visually segregated).
+
+Verification for this pass: typecheck clean, 62/62 Vitest, 6/6 Playwright local, build
+clean; DOM checks at 360px confirm the research grid resolves to 2 columns and the Coach
+chip strip has `flex-wrap` with scrollWidth equal to clientWidth (zero overflow); 390px
+screenshots unchanged and still passing the overflow spec. Live checks after deploy:
+6/6 Playwright with the 76.76.21.21 host override and 70/70 API smoke.
